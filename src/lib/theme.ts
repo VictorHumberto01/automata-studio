@@ -1,3 +1,5 @@
+import type { CanvasStyle } from "./geometry";
+
 /** Appearance: light/dark mode (optionally following the OS) and accent colour themes. */
 
 export type ThemeMode = "system" | "light" | "dark";
@@ -11,6 +13,10 @@ export interface Accent {
   /** Text colour on top of the accent */
   fgLight?: string;
   fgDark?: string;
+  /** Redraws the canvas in another style. Every other theme only changes colours. */
+  canvas?: CanvasStyle;
+  /** The theme has no dark variant: it is light whatever the mode says */
+  lightOnly?: boolean;
 }
 
 export const ACCENTS: Accent[] = [
@@ -21,13 +27,24 @@ export const ACCENTS: Accent[] = [
   { id: "amber", name: "Âmbar", light: "#b45309", dark: "#fbbf24" },
   { id: "rose", name: "Rosa", light: "#db2777", dark: "#f472b6" },
   { id: "graphite", name: "Grafite", light: "#27272a", dark: "#e4e4e7" },
+  { id: "jflap", name: "JFLAP", light: "#4a6ea9", dark: "#4a6ea9", canvas: "jflap", lightOnly: true },
 ];
 
 export const DEFAULT_ACCENT = "violet";
 export const MODE_KEY = "themeMode";
 export const ACCENT_KEY = "accent";
+export const JFLAP_KEY = "jflapMode";
 
 export const BG: Record<Resolved, string> = { light: "#f6f6f8", dark: "#0a0b0f" };
+
+export const findAccent = (id: string): Accent => ACCENTS.find((a) => a.id === id) ?? ACCENTS[0];
+export const isLightOnly = (accent: string): boolean => !!findAccent(accent).lightOnly;
+export const canvasStyle = (accent: string): CanvasStyle => findAccent(accent).canvas ?? "modern";
+
+export function resolveTheme(mode: ThemeMode, accent: string, prefersDark: boolean): Resolved {
+  if (isLightOnly(accent)) return "light";
+  return mode === "system" ? (prefersDark ? "dark" : "light") : mode;
+}
 
 /** CSS rules for every accent, in both modes. Rendered once in <head>. */
 export function accentCss(): string {
@@ -44,6 +61,7 @@ var m=localStorage.getItem("${MODE_KEY}");
 if(!m){var legacy=localStorage.getItem("theme");m=legacy==="light"||legacy==="dark"?legacy:"system";}
 var a=localStorage.getItem("${ACCENT_KEY}")||"${DEFAULT_ACCENT}";
 var dark=m==="dark"||(m==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);
+if(${JSON.stringify(ACCENTS.filter((a) => a.lightOnly).map((a) => a.id))}.indexOf(a)>=0)dark=false;
 d.classList.toggle("dark",dark);d.dataset.accent=a;d.dataset.mode=m;
 }catch(e){d.classList.add("dark");d.dataset.accent="${DEFAULT_ACCENT}";}})()`;
 

@@ -12,7 +12,7 @@ import {
   ScanSearch,
   Undo2,
 } from "lucide-react";
-import { Doc, useStore } from "@/lib/store";
+import { Doc, Panel, useStore } from "@/lib/store";
 import { layeredLayout } from "@/lib/layout";
 import { Canvas, Tool } from "./Canvas";
 import { SimulatePanel } from "./SimulatePanel";
@@ -28,18 +28,17 @@ const TOOLS: { id: Tool; label: string; key: string; icon: React.ReactNode; hint
   { id: "delete", label: "Apagar", key: "D", icon: <Eraser size={17} />, hint: "Clique em um estado ou transição para apagar" },
 ];
 
-type Tab = "sim" | "batch" | "convert" | "info";
-
 export function DocView({ doc }: { doc: Doc }) {
   const [tool, setTool] = useState<Tool>(doc.automaton.states.length ? "select" : "state");
-  const [tab, setTab] = useState<Tab>("sim");
-  const [showNondet, setShowNondet] = useState(false);
-  const { undo, redo, apply, requestFit } = useStore.getState();
+  const tab = useStore((s) => s.panel);
+  const showNondet = useStore((s) => s.showNondet);
+  const showLambda = useStore((s) => s.showLambda);
+  const { patchUi, undo, redo, apply, requestFit } = useStore.getState();
 
-  const tabs: { id: Tab; label: string }[] = [
+  const tabs: { id: Panel; label: string }[] = [
     { id: "sim", label: "Simular" },
     { id: "batch", label: "Lote" },
-    ...(doc.automaton.type === "fa" ? [{ id: "convert" as Tab, label: "Converter" }] : []),
+    ...(doc.automaton.type === "fa" ? [{ id: "convert" as Panel, label: "Converter" }] : []),
     { id: "info", label: "Definição" },
   ];
   const activeTab = tabs.some((t) => t.id === tab) ? tab : "sim";
@@ -75,14 +74,14 @@ export function DocView({ doc }: { doc: Doc }) {
         <IconButton label="Ajustar à tela" shortcut="⌘0" onClick={requestFit}>
           <Focus size={17} />
         </IconButton>
-        <IconButton label="Destacar não-determinismo" active={showNondet} onClick={() => setShowNondet((v) => !v)}>
+        <IconButton label="Destacar não-determinismo" active={showNondet} onClick={() => patchUi({ showNondet: !showNondet })}>
           <ScanSearch size={17} />
         </IconButton>
       </div>
 
       {/* Canvas */}
       <div className="relative min-w-0 flex-1">
-        <Canvas doc={doc} tool={tool} setTool={setTool} showNondet={showNondet} />
+        <Canvas doc={doc} tool={tool} setTool={setTool} showNondet={showNondet} showLambda={showLambda} />
         <div className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-full border border-border bg-panel/85 px-3 py-1 text-[11px] text-muted shadow-pop backdrop-blur">
           {hint}
         </div>
@@ -94,7 +93,7 @@ export function DocView({ doc }: { doc: Doc }) {
           {tabs.map((t) => (
             <button
               key={t.id}
-              onClick={() => setTab(t.id)}
+              onClick={() => patchUi({ panel: t.id })}
               className={cx(
                 "flex-1 rounded-lg py-1.5 text-[12px] font-semibold transition-colors",
                 activeTab === t.id ? "bg-panel-2 text-text shadow-sm" : "text-muted hover:text-text"

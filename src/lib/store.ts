@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import { Automaton, MachineType, TYPE_LABEL, emptyAutomaton, uid } from "./types";
 import { SimState } from "./simulate";
-import { ACCENTS, ACCENT_KEY, DEFAULT_ACCENT, MODE_KEY, Resolved, ThemeMode, applyToDocument, systemPrefersDark } from "./theme";
+import { ACCENTS, ACCENT_KEY, DEFAULT_ACCENT, JFLAP_KEY, MODE_KEY, Resolved, ThemeMode, applyToDocument, findAccent, isLightOnly, resolveTheme, systemPrefersDark } from "./theme";
 
 export interface Doc {
   id: string;
@@ -18,7 +18,17 @@ export interface Doc {
   batch: string;
   /** Bumped to ask the canvas to fit content into view */
   fitNonce: number;
+  /** JFLAP mode only: the window holds a regular expression or a grammar instead of an automaton */
+  regex?: string;
+  grammar?: Production[];
 }
+
+export interface Production {
+  l: string;
+  r: string;
+}
+
+export type Panel = "sim" | "batch" | "convert" | "info";
 
 interface Store {
   docs: Doc[];
@@ -28,6 +38,12 @@ interface Store {
   /** What is actually shown */
   resolvedTheme: Resolved;
   accent: string;
+  /** The whole interface imitates JFLAP (only while the JFLAP theme is on) */
+  jflapMode: boolean;
+  /** Which side panel is open, and what the canvas highlights */
+  panel: Panel;
+  showNondet: boolean;
+  showLambda: boolean;
   toast: { id: number; text: string; kind: "info" | "error" | "ok" } | null;
 
   openDoc: (a: Automaton, title?: string, extra?: Partial<Doc>) => string;
@@ -43,10 +59,12 @@ interface Store {
   undo: () => void;
   redo: () => void;
   patchDoc: (id: string, patch: Partial<Doc>) => void;
+  patchUi: (patch: Partial<Pick<Store, "panel" | "showNondet" | "showLambda">>) => void;
   setSim: (sim: SimState | null) => void;
   requestFit: () => void;
   setThemeMode: (m: ThemeMode) => void;
   setAccent: (id: string) => void;
+  setJflapMode: (on: boolean) => void;
   /** Re-resolve "system" after the OS appearance changed */
   syncSystemTheme: () => void;
   /** Switch to the opposite of what is currently shown */
@@ -67,6 +85,10 @@ export const useStore = create<Store>((set, get) => ({
   themeMode: "system",
   resolvedTheme: "dark",
   accent: DEFAULT_ACCENT,
+  jflapMode: false,
+  panel: "sim",
+  showNondet: false,
+  showLambda: false,
   toast: null,
 
   openDoc: (automaton, title, extra) => {
@@ -150,6 +172,8 @@ export const useStore = create<Store>((set, get) => ({
 
   patchDoc: (id, patch) => set((s) => ({ docs: s.docs.map((d) => (d.id === id ? { ...d, ...patch } : d)) })),
 
+  patchUi: (patch) => set(patch),
+
   setSim: (sim) => set((s) => updateActive(s, () => ({ sim }))),
 
   requestFit: () => set((s) => updateActive(s, (d) => ({ fitNonce: d.fitNonce + 1 }))),
@@ -159,36 +183,43 @@ export const useStore = create<Store>((set, get) => ({
       localStorage.setItem(MODE_KEY, themeMode);
     } catch {}
     set({ themeMode });
-    // In Electron the native theme decides what prefers-color-scheme reports, so set it first
-    const nativeDark = await electronTheme(themeMode, get().accent);
-    if (get().themeMode !== themeMode) return;
-    const resolved: Resolved =
-      themeMode === "system" ? ((nativeDark ?? systemPrefersDark()) ? "dark" : "light") : themeMode;
-    setResolved(resolved, get().accent, themeMode);
-    set({ resolvedTheme: resolved });
+    await applyAppearance();
   },
 
-  setAccent: (accent) => {
+  setAccent: async (accent) => {
     if (!ACCENTS.some((a) => a.id === accent)) accent = DEFAULT_ACCENT;
     try {
       localStorage.setItem(ACCENT_KEY, accent);
     } catch {}
-    const { resolvedTheme, themeMode } = get();
-    setResolved(resolvedTheme, accent, themeMode);
     set({ accent });
-    electronTheme(themeMode, accent);
+    await applyAppearance();
+  },
+
+  setJflapMode: (on) => {
+    try {
+      localStorage.setItem(JFLAP_KEY, on ? "1" : "0");
+    } catch {}
+    const api = window.electronAPI;
+    // Electron swaps the windows themselves: JFLAP's are square, frameless, one per document
+    if (api?.setJflap) return void api.setJflap({ on, docs: packDocs(get().docs) });
+    set((s) => ({ jflapMode: on, activeId: s.docs.some((d) => d.id === s.activeId) ? s.activeId : null }));
+    if (!on) set(adoptDocs(get().docs));
   },
 
   syncSystemTheme: () => {
     const { themeMode, accent, resolvedTheme } = get();
     if (themeMode !== "system") return;
-    const resolved: Resolved = systemPrefersDark() ? "dark" : "light";
+    const resolved = resolveTheme(themeMode, accent, systemPrefersDark());
     if (resolved === resolvedTheme) return;
     setResolved(resolved, accent, themeMode);
     set({ resolvedTheme: resolved });
   },
 
-  toggleTheme: () => get().setThemeMode(get().resolvedTheme === "dark" ? "light" : "dark"),
+  toggleTheme: () => {
+    const { accent, resolvedTheme, setThemeMode, showToast } = get();
+    if (isLightOnly(accent)) return showToast(`O tema ${findAccent(accent).name} só tem versão clara`);
+    setThemeMode(resolvedTheme === "dark" ? "light" : "dark");
+  },
 
   showToast: (text, kind = "info") => {
     const id = Date.now();
@@ -198,6 +229,29 @@ export const useStore = create<Store>((set, get) => ({
     }, 3200);
   },
 }));
+
+/** Documents in a form that can be sent to another window. */
+export function packDocs(docs: Doc[]): Doc[] {
+  return docs.map((d) => ({ ...d, sim: null }));
+}
+
+/** Documents the modern interface can show: expressions and grammars only exist in JFLAP mode. */
+export function adoptDocs(docs: Doc[]): { docs: Doc[]; activeId: string | null } {
+  const kept = docs.filter((d) => d.regex === undefined && !d.grammar).map((d) => ({ ...d, fitNonce: d.fitNonce + 1 }));
+  return { docs: kept, activeId: kept[kept.length - 1]?.id ?? null };
+}
+
+/** Applies the current mode and accent to the native window and the page. */
+async function applyAppearance() {
+  const { themeMode, accent } = useStore.getState();
+  // In Electron the native theme decides what prefers-color-scheme reports, so set it first
+  const nativeDark = await electronTheme(themeMode, accent);
+  const now = useStore.getState();
+  if (now.themeMode !== themeMode || now.accent !== accent) return;
+  const resolved = resolveTheme(themeMode, accent, nativeDark ?? systemPrefersDark());
+  setResolved(resolved, accent, themeMode);
+  useStore.setState({ resolvedTheme: resolved });
+}
 
 function setResolved(resolved: Resolved, accent: string, mode: ThemeMode) {
   const root = document.documentElement;
@@ -213,7 +267,11 @@ async function electronTheme(mode: ThemeMode, accent: string): Promise<boolean |
   const api = typeof window !== "undefined" ? window.electronAPI : undefined;
   if (!api?.setTheme) return null;
   try {
-    return await api.setTheme({ mode, accent, accents: ACCENTS.map(({ id, name }) => ({ id, name })) });
+    return await api.setTheme({
+      mode,
+      accent,
+      lightOnly: isLightOnly(accent),
+    });
   } catch {
     return null;
   }

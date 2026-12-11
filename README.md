@@ -13,7 +13,8 @@ Editor e simulador de autômatos para desktop (Electron + Next.js), inspirado no
 - Definição formal e tabela δ, detecção de não determinismo e estados inalcançáveis
 - Abrir/exportar arquivos `.jff` do JFLAP, salvar `.automata`, exportar SVG
 - Abas, desfazer/refazer
-- Aparência: Sistema (segue o SO ao vivo), Claro ou Escuro, e 7 temas de cor; também no menu Visualizar → Aparência
+- Aparência: Sistema (segue o SO ao vivo), Claro ou Escuro, 7 temas de cor e o tema JFLAP, que copia o visual clássico do JFLAP (inclusive o desenho do canvas); também no menu Visualizar → Aparência
+- Modo JFLAP (com o tema JFLAP ativo): troca a interface inteira pela do JFLAP 7.1, em janelas próprias
 - Tela inicial com a hierarquia de Chomsky em diagrama de Venn: cada card mostra a classe de linguagens que a máquina reconhece
 
 ## Uso

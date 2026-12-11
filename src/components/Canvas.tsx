@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Automaton, Transition, nextStateName, transitionLabel, uid } from "@/lib/types";
-import { R, computeEdges, labelOf, stateAt, Pt } from "@/lib/geometry";
+import { Automaton, Transition, isLambda, nextStateName, transitionLabel, uid } from "@/lib/types";
+import { computeEdges, labelOf, stateAt, stateRadius, Pt } from "@/lib/geometry";
 import { Doc, useStore } from "@/lib/store";
 import { analyze } from "@/lib/analyze";
 import { buildCursors } from "@/lib/cursors";
-import { ACCENTS } from "@/lib/theme";
+import { canvasStyle, findAccent } from "@/lib/theme";
+import { JflapArrowMarker, JflapEdge, JflapNote, JflapState } from "./JflapCanvas";
 import { TransitionEditor } from "./TransitionEditor";
 import { cx } from "./ui";
 
@@ -38,11 +39,13 @@ export function Canvas({
   tool,
   setTool,
   showNondet,
+  showLambda,
 }: {
   doc: Doc;
   tool: Tool;
   setTool: (t: Tool) => void;
   showNondet: boolean;
+  showLambda: boolean;
 }) {
   const a = doc.automaton;
   const { apply, mutate, snapshot, undo } = useStore.getState();
@@ -65,14 +68,20 @@ export function Canvas({
   const accent = useStore((s) => s.accent);
   const resolvedTheme = useStore((s) => s.resolvedTheme);
   const cur = useMemo(() => {
-    const ac = ACCENTS.find((x) => x.id === accent) ?? ACCENTS[0];
+    const ac = findAccent(accent);
     return resolvedTheme === "dark"
       ? buildCursors(ac.dark, ac.fgDark ?? "#0b0a12")
       : buildCursors(ac.light, ac.fgLight ?? "#ffffff");
   }, [accent, resolvedTheme]);
 
-  const edges = useMemo(() => computeEdges(a), [a]);
+  const style = canvasStyle(accent);
+  const jflap = style === "jflap";
+  const R = stateRadius(style);
+
+  const edges = useMemo(() => computeEdges(a, style), [a, style]);
   const nondet = useMemo(() => (showNondet ? analyze(a).nondetStates : new Set<string>()), [a, showNondet]);
+
+  const lambda = useMemo(() => new Set(showLambda ? a.transitions.filter(isLambda(a)).map((t) => t.id) : []), [a, showLambda]);
 
   // Simulation highlights
   const sim = doc.sim;
@@ -119,11 +128,13 @@ export function Canvas({
     const maxY = Math.max(...ys) + R + 60;
     const k = clamp(Math.min(W / (maxX - minX), H / (maxY - minY)), 0.3, 1.25);
     setView({ k, x: W / 2 - ((minX + maxX) / 2) * k, y: H / 2 - ((minY + maxY) / 2) * k });
-  }, [doc.id]);
+  }, [doc.id, R]);
 
+  const fitRef = useRef(fit);
+  fitRef.current = fit;
   useEffect(() => {
-    if (doc.fitNonce > 0) requestAnimationFrame(fit);
-  }, [doc.fitNonce, fit]);
+    if (doc.fitNonce > 0) requestAnimationFrame(() => fitRef.current());
+  }, [doc.fitNonce, doc.id]);
 
   // Reset local UI state when switching documents
   useEffect(() => {
@@ -365,7 +376,7 @@ export function Canvas({
       setDrag({ ...d, b: w });
     } else if (d.kind === "link") {
       setDrag({ ...d, cursor: w });
-      setHover(stateAt(a, w)?.id ?? null);
+      setHover(stateAt(a, w, R)?.id ?? null);
     }
   };
 
@@ -374,7 +385,7 @@ export function Canvas({
     setDrag(null);
     if (!d) return;
     if (d.kind === "link") {
-      const target = stateAt(a, toWorld(e.clientX, e.clientY));
+      const target = stateAt(a, toWorld(e.clientX, e.clientY), R);
       setHover(null);
       if (target) createTransition(d.from, target.id);
     } else if (d.kind === "marquee") {
@@ -475,21 +486,37 @@ export function Canvas({
               <path d="M0,0.5 L10,5 L0,9.5 L2.5,5 z" style={{ fill: `var(--${c})` }} />
             </marker>
           ))}
+          {jflap && <JflapArrowMarker />}
         </defs>
-        <rect data-grid width="100%" height="100%" fill="url(#grid)" />
+        {!jflap && <rect data-grid width="100%" height="100%" fill="url(#grid)" />}
 
         <g data-world transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
           {/* Notes */}
-          {a.notes.map((n) => (
-            <text key={n.id} x={n.x} y={n.y} style={{ fill: "var(--muted)", fontSize: 13, fontStyle: "italic" }}>
-              {n.text}
-            </text>
-          ))}
+          {a.notes.map((n) =>
+            jflap ? (
+              <JflapNote key={n.id} note={n} />
+            ) : (
+              <text key={n.id} x={n.x} y={n.y} style={{ fill: "var(--muted)", fontSize: 13, fontStyle: "italic" }}>
+                {n.text}
+              </text>
+            )
+          )}
 
           {/* Edges */}
           {edges.map((e) => {
+            if (jflap)
+              return (
+                <JflapEdge
+                  key={e.key}
+                  edge={e}
+                  text={(t) => transitionLabel(t, a.type)}
+                  isActive={(t) => t.id === selEdge || hl.taken.has(t.id) || lambda.has(t.id)}
+                  hiddenId={editing?.kind === "transition" ? editing.id : undefined}
+                  cursor={edgeCursor}
+                />
+              );
             const isSel = e.transitions.some((t) => t.id === selEdge);
-            const isTaken = e.transitions.some((t) => hl.taken.has(t.id));
+            const isTaken = e.transitions.some((t) => hl.taken.has(t.id) || lambda.has(t.id));
             const color = isTaken ? "accent" : isSel ? "accent" : "edge";
             return (
               <g key={e.key}>
@@ -511,7 +538,7 @@ export function Canvas({
                 />
                 {e.transitions.map((t, i) => {
                   const p = e.labels[i];
-                  const active = t.id === selEdge || hl.taken.has(t.id);
+                  const active = t.id === selEdge || hl.taken.has(t.id) || lambda.has(t.id);
                   return (
                     <text
                       key={t.id}
@@ -544,10 +571,10 @@ export function Canvas({
               y1={linkFrom.y}
               x2={hover ? a.states.find((s) => s.id === hover)!.x : drag.cursor.x}
               y2={hover ? a.states.find((s) => s.id === hover)!.y : drag.cursor.y}
-              style={{ stroke: "var(--accent)" }}
-              strokeWidth={2}
-              strokeDasharray="6 4"
-              markerEnd="url(#arrow-accent)"
+              style={{ stroke: jflap ? "var(--edge)" : "var(--accent)" }}
+              strokeWidth={jflap ? 1 : 2}
+              strokeDasharray={jflap ? undefined : "6 4"}
+              markerEnd={jflap ? undefined : "url(#arrow-accent)"}
               pointerEvents="none"
             />
           )}
@@ -558,6 +585,19 @@ export function Canvas({
             const isActive = hl.active.has(s.id);
             const isAcc = hl.accepted.has(s.id);
             const isDead = hl.dead.has(s.id);
+            if (jflap)
+              return (
+                <JflapState
+                  key={s.id}
+                  state={s}
+                  selected={isSel || hover === s.id}
+                  active={isActive}
+                  accepted={isAcc}
+                  dead={isDead}
+                  nondet={nondet.has(s.id)}
+                  cursor={stateCursor}
+                />
+              );
             const stroke = isAcc
               ? "var(--ok)"
               : isDead
@@ -649,9 +689,9 @@ export function Canvas({
               y={Math.min(drag.a.y, drag.b.y)}
               width={Math.abs(drag.b.x - drag.a.x)}
               height={Math.abs(drag.b.y - drag.a.y)}
-              style={{ fill: "var(--accent)", stroke: "var(--accent)" }}
+              style={{ fill: jflap ? "none" : "var(--accent)", stroke: jflap ? "var(--edge)" : "var(--accent)" }}
               fillOpacity={0.08}
-              strokeDasharray="4 3"
+              strokeDasharray={jflap ? undefined : "4 3"}
               strokeWidth={1 / view.k}
             />
           )}

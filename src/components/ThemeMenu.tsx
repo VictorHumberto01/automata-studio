@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Monitor, Moon, Sun } from "lucide-react";
+import { ArrowRight, Check, Monitor, Moon, Sun } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { ACCENTS, ThemeMode } from "@/lib/theme";
+import { ACCENTS, ThemeMode, canvasStyle, findAccent, isLightOnly } from "@/lib/theme";
+import { computeEdges } from "@/lib/geometry";
+import { Automaton } from "@/lib/types";
+import { JflapArrowMarker, JflapEdge, JflapState } from "./JflapCanvas";
 import { Kbd, cx } from "./ui";
 
 const MODES: { id: ThemeMode; label: string; icon: React.ReactNode }[] = [
@@ -16,7 +19,7 @@ export function ThemeMenu() {
   const themeMode = useStore((s) => s.themeMode);
   const resolved = useStore((s) => s.resolvedTheme);
   const accent = useStore((s) => s.accent);
-  const { setThemeMode, setAccent } = useStore.getState();
+  const { setThemeMode, setAccent, setJflapMode } = useStore.getState();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -34,7 +37,8 @@ export function ThemeMenu() {
     };
   }, [open]);
 
-  const Icon = themeMode === "system" ? Monitor : resolved === "dark" ? Moon : Sun;
+  const lightOnly = isLightOnly(accent);
+  const Icon = lightOnly ? Sun : themeMode === "system" ? Monitor : resolved === "dark" ? Moon : Sun;
 
   return (
     <div className="relative" ref={ref}>
@@ -59,9 +63,10 @@ export function ThemeMenu() {
             {MODES.map((m) => (
               <button
                 key={m.id}
+                disabled={lightOnly}
                 onClick={() => setThemeMode(m.id)}
                 className={cx(
-                  "flex flex-col items-center gap-1 rounded-lg py-2 text-[12px] font-medium transition-all",
+                  "flex flex-col items-center gap-1 rounded-lg py-2 text-[12px] font-medium transition-all disabled:pointer-events-none disabled:opacity-50",
                   themeMode === m.id ? "bg-elev text-text shadow-sm ring-1 ring-border" : "text-muted hover:text-text"
                 )}
               >
@@ -71,10 +76,12 @@ export function ThemeMenu() {
             ))}
           </div>
           <p className="mt-2 text-[11px] text-faint">
-            {themeMode === "system"
+            {lightOnly
+              ? `O tema ${findAccent(accent).name} só tem versão clara.`
+              : themeMode === "system"
               ? `Seguindo o sistema operacional · agora ${resolved === "dark" ? "escuro" : "claro"}`
               : "Alternar claro/escuro rapidamente:"}{" "}
-            {themeMode !== "system" && <Kbd>⇧⌘L</Kbd>}
+            {!lightOnly && themeMode !== "system" && <Kbd>⇧⌘L</Kbd>}
           </p>
 
           <div className="mb-2 mt-4 text-[11px] font-semibold uppercase tracking-wider text-faint">Tema de cor</div>
@@ -97,11 +104,15 @@ export function ThemeMenu() {
                       active ? "scale-110 ring-2 ring-offset-2 ring-offset-elev" : "ring-1 ring-border"
                     )}
                     style={{
-                      background: `linear-gradient(135deg, ${a.light} 0 50%, ${a.dark} 50% 100%)`,
+                      // A theme with its own canvas is shown as one of its states
+                      background: a.canvas
+                        ? "radial-gradient(circle, #ffff96 0 62%, #000 64% 68%, #ffff96 70%)"
+                        : `linear-gradient(135deg, ${a.light} 0 50%, ${a.dark} 50% 100%)`,
+                      border: a.canvas ? "1px solid #000" : undefined,
                       ["--tw-ring-color" as string]: active ? (resolved === "dark" ? a.dark : a.light) : undefined,
                     }}
                   >
-                    {active && <Check size={13} strokeWidth={3} className="text-white drop-shadow" />}
+                    {active && <Check size={13} strokeWidth={3} className={a.canvas ? "text-black" : "text-white drop-shadow"} />}
                   </span>
                   {a.name}
                 </button>
@@ -109,9 +120,55 @@ export function ThemeMenu() {
             })}
           </div>
 
-          <ThemePreview />
+          {canvasStyle(accent) === "jflap" && (
+            <button
+              onClick={() => setJflapMode(true)}
+              className="mt-3 flex w-full items-center justify-between gap-3 rounded-xl border border-border bg-panel px-3 py-2 text-left transition-colors hover:bg-panel-2"
+            >
+              <span>
+                <span className="block text-[12px] font-semibold text-text">Entrar no modo JFLAP</span>
+                <span className="block text-[11px] text-faint">Troca a interface inteira pela do JFLAP 7.1</span>
+              </span>
+              <ArrowRight size={14} className="shrink-0 text-muted" />
+            </button>
+          )}
+
+          {canvasStyle(accent) === "jflap" ? <JflapPreview /> : <ThemePreview />}
         </div>
       )}
+    </div>
+  );
+}
+
+const PREVIEW: Automaton = {
+  type: "fa",
+  states: [
+    { id: "0", name: "q0", x: 62, y: 46, initial: true, final: false },
+    { id: "1", name: "q1", x: 140, y: 46, initial: false, final: false },
+    { id: "2", name: "q2", x: 218, y: 46, initial: false, final: true },
+  ],
+  transitions: [
+    { id: "a", from: "0", to: "1", read: "a" },
+    { id: "b", from: "1", to: "2", read: "b" },
+  ],
+  notes: [],
+};
+
+/** The same automaton as ThemePreview, in the JFLAP canvas style. */
+function JflapPreview() {
+  return (
+    <div className="mt-4 overflow-hidden rounded-xl border border-border bg-canvas">
+      <svg viewBox="0 0 260 84" className="block w-full">
+        <defs>
+          <JflapArrowMarker id="pv-arrow-jflap" />
+        </defs>
+        {computeEdges(PREVIEW, "jflap").map((e) => (
+          <JflapEdge key={e.key} edge={e} text={(t) => t.read} marker="pv-arrow-jflap" />
+        ))}
+        {PREVIEW.states.map((s) => (
+          <JflapState key={s.id} state={s} active={s.id === "1"} />
+        ))}
+      </svg>
     </div>
   );
 }

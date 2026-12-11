@@ -1,52 +1,23 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { CheckCircle2, AlertCircle, Info } from "lucide-react";
-import { useActiveDoc, useStore } from "@/lib/store";
-import { electron, exportJff, exportSvg, openFile, saveFile } from "@/lib/platform";
+import { adoptDocs, useActiveDoc, useStore } from "@/lib/store";
+import { useMenus } from "@/lib/menu";
+import { electron } from "@/lib/platform";
 import { TopBar } from "@/components/TopBar";
 import { Home } from "@/components/Home";
 import { DocView } from "@/components/DocView";
+import { useAppMenus } from "@/components/AppMenus";
+import { ModalHost, modalOpen } from "@/components/Modal";
+import { JflapApp } from "@/components/jflap/JflapApp";
 import { cx } from "@/components/ui";
-import { DEFAULT_ACCENT, ThemeMode } from "@/lib/theme";
-
-function runCommand(cmd: string) {
-  const s = useStore.getState();
-  if (cmd.startsWith("mode:")) return s.setThemeMode(cmd.slice(5) as ThemeMode);
-  if (cmd.startsWith("accent:")) return s.setAccent(cmd.slice(7));
-  switch (cmd) {
-    case "new":
-      return s.setActive(null);
-    case "open":
-      return openFile();
-    case "save":
-      return saveFile();
-    case "saveAs":
-      return saveFile(true);
-    case "exportJff":
-      return exportJff();
-    case "exportSvg":
-      return exportSvg();
-    case "closeTab": {
-      const d = s.docs.find((x) => x.id === s.activeId);
-      if (d && (!d.dirty || confirm(`Fechar “${d.title}” sem salvar?`))) s.closeDoc(d.id);
-      return;
-    }
-    case "undo":
-    case "redo":
-      // Inside text fields, keep the native text undo
-      if (document.activeElement?.closest("input, textarea")) return document.execCommand(cmd);
-      return cmd === "undo" ? s.undo() : s.redo();
-    case "toggleTheme":
-      return s.toggleTheme();
-    case "fit":
-      return s.requestFit();
-  }
-}
+import { DEFAULT_ACCENT, JFLAP_KEY, ThemeMode } from "@/lib/theme";
 
 export default function Page() {
-  const doc = useActiveDoc();
-  const toast = useStore((s) => s.toast);
+  const jflapMode = useStore((s) => s.jflapMode);
+  // Which interface to show is only known in the browser
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     // Adopt what the pre-paint script applied, then sync Electron's native theme and menu
@@ -60,23 +31,16 @@ export default function Page() {
     useStore.getState().setThemeMode(mode);
 
     const api = electron();
-    if (api) return api.onMenu(runCommand);
-
-    // Browser: handle shortcuts ourselves (Electron menu accelerators do it natively)
-    const onKey = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey)) return;
-      const inField = (e.target as HTMLElement | null)?.closest?.("input, textarea");
-      const k = e.key.toLowerCase();
-      const map: Record<string, string> = { o: "open", s: e.shiftKey ? "saveAs" : "save", "0": "fit" };
-      if (!inField) Object.assign(map, { z: e.shiftKey ? "redo" : "undo", y: "redo" });
-      if (k === "l" && e.shiftKey) map.l = "toggleTheme";
-      if (map[k]) {
-        e.preventDefault();
-        runCommand(map[k]);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    (async () => {
+      const session = await api?.takeSession?.();
+      const jflap = session ? session.jflap : root.dataset.accent === "jflap" && localStorage.getItem(JFLAP_KEY) === "1";
+      if (jflap && root.dataset.accent !== "jflap") useStore.getState().setAccent("jflap");
+      // Documents handed over by the window this one replaces
+      if (session?.docs.length && !useStore.getState().docs.length)
+        useStore.setState(jflap ? { docs: session.docs, activeId: session.docs[0].id } : adoptDocs(session.docs));
+      useStore.setState({ jflapMode: jflap });
+      setReady(true);
+    })();
   }, []);
 
   // Follow the OS appearance live while in "system" mode
@@ -95,10 +59,21 @@ export default function Page() {
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, []);
 
+  if (!ready) return <div className="h-screen bg-bg" />;
+  return jflapMode ? <JflapApp /> : <ModernApp />;
+}
+
+function ModernApp() {
+  const doc = useActiveDoc();
+  const toast = useStore((s) => s.toast);
+  const menus = useAppMenus();
+  useMenus(menus, modalOpen);
+
   return (
     <div className="flex h-screen flex-col">
-      <TopBar />
+      <TopBar menus={menus} />
       {doc ? <DocView key={doc.id} doc={doc} /> : <Home />}
+      <ModalHost />
       {toast && (
         <div className="pointer-events-none fixed bottom-5 left-1/2 z-50 -translate-x-1/2">
           <div

@@ -4,12 +4,14 @@ import { useEffect, useRef, useState } from "react";
 import { Download, FolderOpen, Plus, Save, X, Home as HomeIcon } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { electron, exportJff, exportSvg, openFile, saveFile } from "@/lib/platform";
+import { Menu, nativeMenus } from "@/lib/menu";
 import { TYPE_SHORT } from "@/lib/types";
+import { Hamburger } from "./AppMenus";
 import { Logo } from "./Home";
 import { ThemeMenu } from "./ThemeMenu";
 import { cx } from "./ui";
 
-export function TopBar() {
+export function TopBar({ menus }: { menus: Menu[] }) {
   const docs = useStore((s) => s.docs);
   const activeId = useStore((s) => s.activeId);
   const { setActive, closeDoc } = useStore.getState();
@@ -35,6 +37,7 @@ export function TopBar() {
 
   return (
     <header className={cx("drag-region flex h-11 shrink-0 items-center gap-2 border-b border-border bg-panel pr-2", mac ? "pl-20" : "pl-3")}>
+      {!nativeMenus() && <Hamburger menus={menus} />}
       <button className="no-drag flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-panel-2" onClick={() => setActive(null)} title="Início">
         <Logo size={22} />
         {!docs.length && <span className="text-[13px] font-semibold text-text">Automata Studio</span>}

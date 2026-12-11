@@ -27,6 +27,8 @@ export interface Transition {
   write?: string;
   /** TM: head move */
   move?: Move;
+  /** JFLAP arrows: how far the arrow is bent, when the user dragged it */
+  curve?: number;
 }
 
 export interface Note {
@@ -92,16 +94,21 @@ export function normEps(s: string): string {
   return t;
 }
 
-/** Normalise TM tape symbols: "", "_", "□", "B", "☐" → BLANK */
+/** Normalise TM tape symbols: "", "_", "□", "☐" → BLANK. Letters are always themselves: B is a common tape symbol. */
 export function normBlank(s: string): string {
   const t = s.trim();
-  if (t === "" || t === "_" || t === "□" || t === "☐" || t === "B") return BLANK;
+  if (t === "" || t === "_" || t === "□" || t === "☐") return BLANK;
   return t;
 }
 
 export function nextStateName(states: State[]): string {
   const used = new Set(states.map((s) => s.name));
-  let i = 0;
+  // Start from the count, not from 0, so renaming states doesn't free their numbers
+  let i = states.length;
   while (used.has(`q${i}`)) i++;
   return `q${i}`;
 }
+
+/** Picks the transitions that read nothing (on a tape machine, those that leave a blank as it is) */
+export const isLambda = (a: Automaton) => (t: Transition) =>
+  a.type === "fa" ? !t.read : a.type === "pda" ? !t.read && !t.pop && !t.push : t.read === BLANK && t.write === BLANK;

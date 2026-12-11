@@ -64,6 +64,43 @@
   --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px rgb(0 0 0 / 0.45);
 }
 
+/* JFLAP theme: Java Swing's "Metal" look, square and grey around a white canvas.
+   Its canvas shapes live in JflapCanvas.tsx; it is light only. */
+:root[data-accent="jflap"] {
+  --bg: #eeeeee;
+  --panel: #eeeeee;
+  --panel-2: #dfe6ee;
+  --elev: #f8f8f8;
+  --border: #a3b8cc;
+  --border-strong: #7a8a99;
+  --text: #000000;
+  --muted: #3d4650;
+  --faint: #5c6670;
+  --accent-soft: #c8ddf2;
+
+  --canvas: #ffffff;
+  --state-fill: #ffff96;
+  --state-stroke: #000000;
+  --edge: #000000;
+  --edge-label: #000000;
+  --active-fill: #7c7c49;
+  --shadow: 2px 2px 0 rgb(0 0 0 / 0.18);
+
+  --radius-xs: 0;
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-2xl: 0;
+  --radius-3xl: 0;
+  --font-sans: "Lucida Grande", "Lucida Sans", Dialog, Arial, sans-serif;
+}
+:root[data-accent="jflap"] .field {
+  border-color: var(--border-strong);
+  border-radius: 0;
+  background: #ffffff;
+}
+
 @theme inline {
   --color-bg: var(--bg);
   --color-panel: var(--panel);
@@ -213,4 +250,13 @@ textarea {
 }
 .pulse-ring {
   animation: pulse-ring 1.2s ease-out infinite;
+}
+
+/* Submenus of the hamburger menu */
+.flyout > .flyout-menu {
+  display: none;
+}
+.flyout:hover > .flyout-menu,
+.flyout:focus-within > .flyout-menu {
+  display: block;
 }

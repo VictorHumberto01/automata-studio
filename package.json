@@ -5,6 +5,7 @@
   "description": "Editor e simulador de autômatos (AFD, AFN, AP, MT) — inspirado no JFLAP",
   "private": true,
   "license": "GPL-2.0-only",
+  "author": "VictorHumberto01",
   "main": "electron/main.js",
   "scripts": {
     "dev": "concurrently -k -n next,electron -c blue,magenta \"next dev -p 3123\" \"wait-on http://localhost:3123 && cross-env ELECTRON_DEV=1 electron .\"",
@@ -22,8 +23,20 @@
       "out/**/*",
       "package.json"
     ],
+    "artifactName": "Automata-Studio-${version}-${os}-${arch}.${ext}",
     "mac": {
-      "category": "public.app-category.education"
+      "category": "public.app-category.education",
+      "target": "dmg",
+      "identity": "-",
+      "hardenedRuntime": false
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "Education",
+      "executableName": "automata-studio"
     },
     "fileAssociations": [
       {
