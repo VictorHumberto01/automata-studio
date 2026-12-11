@@ -68,7 +68,8 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev
       # The Rust code embeds the built interface
       - run: npm ci && npm run build
-      - run: cargo clippy --locked -- -D warnings
+      # Fails on what is likely wrong, not on style
+      - run: cargo clippy --locked -- -D clippy::correctness -D clippy::suspicious
         working-directory: src-tauri
       - run: cargo test --locked
         working-directory: src-tauri

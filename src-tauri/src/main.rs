@@ -651,10 +651,8 @@ fn main() {
 
     app.run(|app, event| match event {
         // Without a code, it is because the last window closed
-        RunEvent::ExitRequested { code: None, api, .. } => {
-            if cfg!(target_os = "macos") || state(app).settings.jflap {
-                api.prevent_exit();
-            }
+        RunEvent::ExitRequested { code: None, api, .. } if cfg!(target_os = "macos") || state(app).settings.jflap => {
+            api.prevent_exit();
         }
         #[cfg(target_os = "macos")]
         RunEvent::Reopen { has_visible_windows: false, .. } if app.webview_windows().is_empty() => open_first(app),
