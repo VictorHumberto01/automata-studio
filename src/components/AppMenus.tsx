@@ -59,8 +59,14 @@ function Rotate({ apply }: { apply: (degrees: number) => void }) {
 
 const ABOUT = (
   <div className="space-y-2 text-[13px] text-muted">
-    <p>Editor e simulador de autômatos finitos, de pilha e máquinas de Turing, inspirado no JFLAP.</p>
+    <p>Editor e simulador de autômatos finitos, autômatos de pilha e máquinas de Turing, para estudar Teoria da Computação.</p>
     <p>O tema e o modo JFLAP são um tributo ao JFLAP 7.1, de Susan H. Rodger e alunos da Duke University, sem vínculo com os autores.</p>
+    <p>
+      Feito por VictorHumberto01 · Software livre (GPL-2.0) ·{" "}
+      <a className="text-accent hover:underline" href="https://github.com/VictorHumberto01/automata-studio" target="_blank" rel="noreferrer">
+        GitHub
+      </a>
+    </p>
   </div>
 );
 

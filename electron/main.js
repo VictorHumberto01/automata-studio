@@ -5,7 +5,17 @@ const { pathToFileURL } = require("node:url");
 
 const NAME = "Automata Studio";
 app.setName(NAME);
-app.setAboutPanelOptions({ applicationName: NAME, applicationVersion: app.getVersion(), copyright: "GPL-2.0" });
+app.setAboutPanelOptions({
+  applicationName: NAME,
+  applicationVersion: app.getVersion(),
+  version: "", // macOS would repeat the version in parentheses
+  credits: [
+    "Editor e simulador de autômatos finitos, autômatos de pilha e máquinas de Turing, para estudar Teoria da Computação.",
+    "O tema e o modo JFLAP são um tributo ao JFLAP 7.1, de Susan H. Rodger e alunos da Duke University, sem vínculo com os autores.",
+    "github.com/VictorHumberto01/automata-studio",
+  ].join("\n\n"),
+  copyright: "Feito por VictorHumberto01 · Software livre (GPL-2.0)",
+});
 if (process.platform === "win32") app.setAppUserModelId("com.automatastudio.app");
 
 const isDev = process.env.ELECTRON_DEV === "1";
