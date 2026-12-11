@@ -36,10 +36,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { system: Windows, os: windows-latest, args: --bundles nsis }
+          - { system: Windows, os: windows-latest, args: "--bundles nsis" }
           # The oldest one there is, so that the AppImage runs on more systems
-          - { system: Linux, os: ubuntu-22.04, args: --bundles appimage }
-          - { system: macOS, os: macos-latest, args: --bundles app,dmg --target universal-apple-darwin, targets: "aarch64-apple-darwin,x86_64-apple-darwin" }
+          - { system: Linux, os: ubuntu-22.04, args: "--bundles appimage" }
+          - { system: macOS, os: macos-latest, args: "--bundles app,dmg --target universal-apple-darwin", targets: "aarch64-apple-darwin,x86_64-apple-darwin" }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
@@ -68,11 +68,12 @@ jobs:
 
       - name: Collect
         run: |
+          # Only the app's own: the tools that package it leave files like these around too
+          FOUND=$(find src-tauri/target -path '*/release/bundle/*' -name 'Automata Studio_*' \( -name '*-setup.exe' -o -name '*.AppImage' -o -name '*.dmg' \))
+          echo "$FOUND"
+          [ "$(echo "$FOUND" | grep -c .)" = 1 ]
           mkdir dist
-          find src-tauri/target -path '*/release/bundle/*' \( -name '*-setup.exe' -o -name '*.AppImage' -o -name '*.dmg' \) -exec cp {} dist/ \;
-          cd dist
-          for f in *; do mv "$f" "Automata-Studio-$VERSION-${{ matrix.system }}.${f##*.}"; done
-          ls -l
+          cp "$FOUND" "dist/Automata-Studio-$VERSION-${{ matrix.system }}.${FOUND##*.}"
 
       # What people will download, installed and started: see src-tauri/src/smoke.js
       - name: Try it (Windows)
