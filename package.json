@@ -8,9 +8,11 @@
   "author": "VictorHumberto01",
   "main": "electron/main.js",
   "scripts": {
+    "predev": "node scripts/mac-dev-name.js",
     "dev": "concurrently -k -n next,electron -c blue,magenta \"next dev -p 3123\" \"wait-on http://localhost:3123 && cross-env ELECTRON_DEV=1 electron .\"",
     "dev:web": "next dev -p 3123",
     "build": "next build",
+    "prestart": "node scripts/mac-dev-name.js",
     "start": "npm run build && electron .",
     "dist": "npm run build && electron-builder",
     "lint": "tsc --noEmit"

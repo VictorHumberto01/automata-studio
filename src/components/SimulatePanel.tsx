@@ -11,7 +11,7 @@ export function SimulatePanel({ doc }: { doc: Doc }) {
   const a = doc.automaton;
   const setSim = useStore((s) => s.setSim);
   const [input, setInput] = useState("");
-  const [result, setResult] = useState<RunResult | null>(null);
+  const [result, setResult] = useState<(RunResult & { input: string }) | null>(null);
   const sim = doc.sim;
 
   useEffect(() => setResult(null), [a]);
@@ -31,7 +31,7 @@ export function SimulatePanel({ doc }: { doc: Doc }) {
   };
   const fast = () => {
     setSim(null);
-    setResult(runToEnd(a, realInput));
+    setResult({ ...runToEnd(a, realInput), input: realInput });
   };
 
   const noInitial = !a.states.some((s) => s.initial);
@@ -45,11 +45,8 @@ export function SimulatePanel({ doc }: { doc: Doc }) {
             placeholder={a.type === "tm" ? "conteúdo inicial da fita" : "cadeia de entrada (vazio = ε)"}
             value={input}
             spellCheck={false}
-            onChange={(e) => {
-              setInput(e.target.value);
-              if (sim) setSim(null);
-              setResult(null);
-            }}
+            // The last run stays on screen until the next one
+            onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") (e.shiftKey ? start : fast)();
             }}
@@ -69,7 +66,7 @@ export function SimulatePanel({ doc }: { doc: Doc }) {
         </p>
       </Section>
 
-      {result && <ResultView a={a} result={result} input={realInput} />}
+      {result && <ResultView a={a} result={result} input={result.input} />}
 
       {sim && (
         <Section
