@@ -52,7 +52,7 @@ export function ModalHost() {
   if (body === null) return null;
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-6" onPointerDown={(e) => e.target === e.currentTarget && closeModal()}>
-      <div role="dialog" aria-label={title} className="animate-pop flex max-h-full w-[420px] flex-col rounded-2xl border border-border bg-elev p-4 shadow-pop">
+      <div role="dialog" aria-label={title} className="animate-pop flex max-h-full w-[520px] flex-col rounded-2xl border border-border bg-elev p-4 shadow-pop">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-[15px] font-semibold text-text">{title}</h2>
           <button aria-label="Fechar" className="grid h-7 w-7 place-items-center rounded-lg text-muted hover:bg-panel-2 hover:text-text" onClick={closeModal}>

@@ -7,6 +7,7 @@ import { EXAMPLES } from "@/lib/examples";
 import { openFile } from "@/lib/platform";
 import { MachineType, TYPE_SHORT } from "@/lib/types";
 import { RegexToFa } from "./ConvertPanel";
+import { LanguagePanel } from "./LanguagePanel";
 import { ChomskyDiagram, LevelId, MiniVenn, levelName } from "./ChomskyDiagram";
 import { Badge, Button, Kbd } from "./ui";
 
@@ -74,7 +75,12 @@ export function Home() {
           </div>
         </div>
 
-        <h2 className="mb-3 mt-12 text-[11px] font-semibold uppercase tracking-wider text-faint">Novo</h2>
+        <h2 className="mb-3 mt-12 text-[11px] font-semibold uppercase tracking-wider text-faint">Escreva a linguagem</h2>
+        <div className="rounded-2xl border border-border bg-panel p-4">
+          <LanguagePanel />
+        </div>
+
+        <h2 className="mb-3 mt-8 text-[11px] font-semibold uppercase tracking-wider text-faint">Novo</h2>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
           {KINDS.map((k) => (
             <button

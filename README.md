@@ -7,6 +7,8 @@ Editor e simulador de autômatos para desktop (Tauri + Next.js), inspirado no JF
 - **Autômatos finitos** (AFD, AFN, AFN-ε): simulação, AFN → AFD (subconjuntos), minimização,
   completar com estado armadilha, complemento, AF → ER (eliminação de estados), ER → AFN (Glushkov)
 - **Autômatos de pilha** não determinísticos, aceitação por estado final ou pilha vazia
+- **Da linguagem ao autômato**: escreva `{aⁿbⁿ | n ≥ 0}`, `{wwᴿ | w ∈ {a,b}*}` ou "termina com ab e tem número par de a's"
+  e o app gera um AFD, um AP ou uma MT, conferindo o resultado com centenas de palavras
 - **Máquinas de Turing** de uma fita (L/R/S), com saída da fita
 - Simulação passo a passo (todas as configurações, pilha e fita visíveis), execução rápida com
   caminho de aceitação, e execução em lote

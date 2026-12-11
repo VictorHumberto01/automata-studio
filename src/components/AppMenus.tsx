@@ -13,6 +13,7 @@ import { exportJff, exportSvg, openFile, saveFile } from "@/lib/platform";
 import { Doc, useActiveDoc, useStore } from "@/lib/store";
 import { ACCENTS, canvasStyle, isLightOnly } from "@/lib/theme";
 import { Automaton, EPSILON } from "@/lib/types";
+import { LanguagePanel } from "./LanguagePanel";
 import { askConfirm, closeModal, showModal } from "./Modal";
 import { ImageFormat, saveImage } from "./jflap/image";
 import { Button, cx } from "./ui";
@@ -143,6 +144,7 @@ export function useAppMenus(): Menu[] {
 
   const file: MenuItem[] = [
     { label: "Novo…", accel: accel("N"), act: () => s.setActive(null) },
+    { label: "Novo a partir da linguagem…", act: () => showModal("Escreva a linguagem", <LanguagePanel autoFocus onDone={closeModal} />) },
     { label: "Abrir…", accel: accel("O"), act: openFile },
     "-",
     { label: "Salvar", accel: accel("S"), off: none, act: () => saveFile() },
