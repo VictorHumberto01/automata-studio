@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { create } from "zustand";
 import { Menu, MenuItem, accelLabel } from "@/lib/menu";
+import { isTauri } from "@/lib/tauri";
 
 const cx = (...c: unknown[]) => c.filter(Boolean).join(" ");
 
@@ -19,13 +20,13 @@ export function TitleBar({ title, onClose, onMinimize, onMaximize }: { title: st
     </button>
   );
   return (
-    <div className="jf-title drag-region" onDoubleClick={onMaximize}>
+    <div className="jf-title drag-region" data-tauri-drag-region onDoubleClick={isTauri ? undefined : onMaximize}>
       <svg width="14" height="14" viewBox="0 0 14 14">
         <circle cx="7" cy="7" r="6" fill="#ffff96" stroke="#000" />
         <circle cx="7" cy="7" r="3.8" fill="none" stroke="#000" />
       </svg>
-      <span>{title}</span>
-      <i />
+      <span data-tauri-drag-region>{title}</span>
+      <i data-tauri-drag-region />
       {onMinimize && button("Minimize", onMinimize, "M1 7.5h7")}
       {onMaximize && button("Maximize", onMaximize, "M1 1h7v7h-7z M1 2h7")}
       {button("Close", onClose, "M1 1l7 7M8 1l-7 7")}

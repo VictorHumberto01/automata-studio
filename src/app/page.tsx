@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, AlertCircle, Info } from "lucide-react";
 import { adoptDocs, useActiveDoc, useStore } from "@/lib/store";
 import { useMenus } from "@/lib/menu";
+import "@/lib/tauri"; // before anything asks for electron()
 import { electron } from "@/lib/platform";
 import { TopBar } from "@/components/TopBar";
 import { Home } from "@/components/Home";

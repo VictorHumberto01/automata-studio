@@ -27,6 +27,16 @@ npm run dist      # gera instalador com electron-builder
 npm run dev:web   # apenas no navegador (http://localhost:3123)
 ```
 
+## Tauri (experimental)
+
+Esta branch também roda sobre o [Tauri](https://tauri.app), que usa o navegador do sistema em vez de embutir um.
+A interface é a mesma; `src-tauri/` faz o papel de `electron/` e `src/lib/tauri.ts` liga os dois. Precisa do [Rust](https://rustup.rs).
+
+```bash
+npm run tauri:dev     # com hot reload
+npm run tauri:build   # gera o app em src-tauri/target/release/bundle
+```
+
 ## Atalhos do editor
 
 | Tecla | Ação |

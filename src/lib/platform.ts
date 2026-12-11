@@ -4,7 +4,7 @@ import { Doc, useStore } from "./store";
 import { parseFile, toJson } from "./fileio";
 import { docToJff } from "./jflap";
 
-interface ElectronAPI {
+export interface ElectronAPI {
   isElectron: true;
   platform: string;
   openFile: () => Promise<{ filePath: string; name: string; content: string } | null>;

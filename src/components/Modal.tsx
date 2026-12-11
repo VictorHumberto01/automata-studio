@@ -3,11 +3,42 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 import { X } from "lucide-react";
+import { Button } from "./ui";
 
-const useModal = create<{ title: string; body: React.ReactNode }>(() => ({ title: "", body: null }));
+const useModal = create<{ title: string; body: React.ReactNode; onClose?: () => void }>(() => ({ title: "", body: null }));
 
-export const showModal = (title: string, body: React.ReactNode) => useModal.setState({ title, body });
-export const closeModal = () => useModal.setState({ body: null });
+export function closeModal() {
+  const { onClose } = useModal.getState();
+  useModal.setState({ body: null, onClose: undefined });
+  onClose?.();
+}
+
+export function showModal(title: string, body: React.ReactNode, onClose?: () => void) {
+  closeModal();
+  useModal.setState({ title, body, onClose });
+}
+
+/** Asks the user to confirm something */
+export function askConfirm(message: string, yes: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    let answer = false;
+    const close = (v: boolean) => {
+      answer = v;
+      closeModal();
+    };
+    showModal(
+      message,
+      <div className="flex justify-end gap-2">
+        <Button onClick={() => close(false)}>Cancelar</Button>
+        <Button variant="danger" autoFocus onClick={() => close(true)}>
+          {yes}
+        </Button>
+      </div>,
+      () => resolve(answer)
+    );
+  });
+}
+
 export const modalOpen = () => useModal.getState().body !== null;
 
 export function ModalHost() {

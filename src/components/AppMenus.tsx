@@ -13,7 +13,7 @@ import { exportJff, exportSvg, openFile, saveFile } from "@/lib/platform";
 import { Doc, useActiveDoc, useStore } from "@/lib/store";
 import { ACCENTS, canvasStyle, isLightOnly } from "@/lib/theme";
 import { Automaton, EPSILON } from "@/lib/types";
-import { closeModal, showModal } from "./Modal";
+import { askConfirm, closeModal, showModal } from "./Modal";
 import { ImageFormat, saveImage } from "./jflap/image";
 import { Button, cx } from "./ui";
 
@@ -137,8 +137,8 @@ export function useAppMenus(): Menu[] {
   };
   const lay = (label: string, kind: J.Layout): MenuItem => ({ label, act: move((x) => J.layout(x, kind)) });
   const mirror = (label: string, line: J.Reflection): MenuItem => ({ label, act: move((x) => J.reflect(x, line)) });
-  const close = () => {
-    if (doc && (!doc.dirty || confirm(`Fechar “${doc.title}” sem salvar?`))) s.closeDoc(doc.id);
+  const close = async () => {
+    if (doc && (!doc.dirty || (await askConfirm(`Fechar “${doc.title}” sem salvar?`, "Fechar")))) s.closeDoc(doc.id);
   };
 
   const file: MenuItem[] = [

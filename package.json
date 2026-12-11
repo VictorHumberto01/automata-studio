@@ -15,7 +15,9 @@
     "prestart": "node scripts/mac-dev-name.js",
     "start": "npm run build && electron .",
     "dist": "npm run build && electron-builder",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build"
   },
   "build": {
     "appId": "com.automatastudio.app",

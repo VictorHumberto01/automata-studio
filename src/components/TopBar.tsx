@@ -8,6 +8,7 @@ import { Menu, nativeMenus } from "@/lib/menu";
 import { TYPE_SHORT } from "@/lib/types";
 import { Hamburger } from "./AppMenus";
 import { Logo } from "./Home";
+import { askConfirm } from "./Modal";
 import { ThemeMenu } from "./ThemeMenu";
 import { cx } from "./ui";
 
@@ -29,21 +30,21 @@ export function TopBar({ menus }: { menus: Menu[] }) {
     return () => window.removeEventListener("pointerdown", h);
   }, [exportOpen]);
 
-  const close = (id: string) => {
+  const close = async (id: string) => {
     const d = docs.find((x) => x.id === id);
-    if (d?.dirty && !confirm(`Fechar “${d.title}” sem salvar?`)) return;
+    if (d?.dirty && !(await askConfirm(`Fechar “${d.title}” sem salvar?`, "Fechar"))) return;
     closeDoc(id);
   };
 
   return (
-    <header className={cx("drag-region flex h-11 shrink-0 items-center gap-2 border-b border-border bg-panel pr-2", mac ? "pl-20" : "pl-3")}>
+    <header data-tauri-drag-region className={cx("drag-region flex h-11 shrink-0 items-center gap-2 border-b border-border bg-panel pr-2", mac ? "pl-20" : "pl-3")}>
       {!nativeMenus() && <Hamburger menus={menus} />}
       <button className="no-drag flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-panel-2" onClick={() => setActive(null)} title="Início">
         <Logo size={22} />
         {!docs.length && <span className="text-[13px] font-semibold text-text">Automata Studio</span>}
       </button>
 
-      <nav className="no-drag flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+      <nav data-tauri-drag-region className="no-drag flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
         {docs.length > 0 && (
           <button
             className={cx(
