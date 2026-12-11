@@ -14,7 +14,8 @@ export async function openWindow(c: Content & { title?: string; filePath?: strin
   const doc: Doc = { id: uid("doc"), title: "", past: [], future: [], dirty: false, sim: null, batch: "", fitNonce: 0, ...c };
   const api = electron();
   if (api?.jflapOpen) return api.jflapOpen(doc);
-  const { automaton, ...rest } = doc;
+  // openDoc makes an id of its own
+  const { automaton, id: _, ...rest } = doc;
   useStore.getState().openDoc(automaton, undefined, { ...rest, title: doc.title || `untitled${++untitled}` });
 }
 

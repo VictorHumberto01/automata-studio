@@ -1,4 +1,6 @@
-# Every push to main builds the app for Windows, Linux and macOS and publishes a release.
+# Every push to main is tested, built for Windows, Linux and macOS, and published as a release.
+# Each step waits for the one before: nothing is built unless the tests pass, and nothing is published unless
+# the app was installed and started on the three systems. Run by hand from another branch, it stops before publishing.
 # The version is package.json's major.minor plus the run number: 1.0.0 becomes v1.0.<run>.
 name: Release
 
@@ -9,15 +11,16 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: release
+  group: release-${{ github.ref }}
 
 permissions:
   contents: read
 
 jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
   version:
-    # A manual run from another branch must not publish
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.v.outputs.version }}
@@ -27,39 +30,80 @@ jobs:
         run: echo "version=$(jq -r '.version | split(".")[:2] | join(".")' package.json).${{ github.run_number }}" >> "$GITHUB_OUTPUT"
 
   build:
-    needs: version
+    name: Build (${{ matrix.system }})
+    needs: [test, version]
     strategy:
+      fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, args: --win --x64 }
-          - { os: ubuntu-latest, args: --linux --x64 }
-          - { os: macos-latest, args: --mac --x64 --arm64 }
+          - { system: Windows, os: windows-latest, args: --bundles nsis }
+          # The oldest one there is, so that the AppImage runs on more systems
+          - { system: Linux, os: ubuntu-22.04, args: --bundles appimage }
+          - { system: macOS, os: macos-latest, args: --bundles app,dmg --target universal-apple-darwin, targets: "aarch64-apple-darwin,x86_64-apple-darwin" }
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+      VERSION: ${{ needs.version.outputs.version }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.targets }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - if: matrix.system == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev patchelf xdg-utils libfuse2 xvfb
       - run: npm ci
-      - run: npm run lint
-      - run: npm version ${{ needs.version.outputs.version }} --no-git-tag-version --allow-same-version
-      - run: npm run build
-      - run: npx electron-builder ${{ matrix.args }} --publish never
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: false
+      - run: npm version "$VERSION" --no-git-tag-version --allow-same-version
+      - run: npx tauri build ${{ matrix.args }}
+
+      - name: Collect
+        run: |
+          mkdir dist
+          find src-tauri/target -path '*/release/bundle/*' \( -name '*-setup.exe' -o -name '*.AppImage' -o -name '*.dmg' \) -exec cp {} dist/ \;
+          cd dist
+          for f in *; do mv "$f" "Automata-Studio-$VERSION-${{ matrix.system }}.${f##*.}"; done
+          ls -l
+
+      # What people will download, installed and started: see src-tauri/src/smoke.js
+      - name: Try it (Windows)
+        if: matrix.system == 'Windows'
+        run: |
+          "dist/Automata-Studio-$VERSION-Windows.exe" //S
+          APP="$LOCALAPPDATA/Automata Studio/automata-studio.exe"
+          for i in {1..30}; do [ -f "$APP" ] && break; sleep 1; done
+          AUTOMATA_SMOKE=1 "$APP"
+      - name: Try it (Linux)
+        if: matrix.system == 'Linux'
+        run: |
+          chmod +x dist/*.AppImage
+          AUTOMATA_SMOKE=1 xvfb-run -a -s "-screen 0 1600x1000x24" dist/*.AppImage --appimage-extract-and-run
+      - name: Try it (macOS)
+        if: matrix.system == 'macOS'
+        run: |
+          hdiutil attach dist/*.dmg -nobrowse -mountpoint /tmp/dmg
+          cp -R "/tmp/dmg/Automata Studio.app" /tmp/
+          codesign --verify --deep "/tmp/Automata Studio.app"
+          AUTOMATA_SMOKE=1 "/tmp/Automata Studio.app/Contents/MacOS/automata-studio"
+
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.os }}
-          path: |
-            dist/*.exe
-            dist/*.AppImage
-            dist/*.dmg
+          name: ${{ matrix.system }}
+          path: dist/*
           if-no-files-found: error
 
-  # Only once all three systems have built
   release:
-    needs: [version, build]
+    if: github.ref == 'refs/heads/main'
+    needs: [test, version, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write

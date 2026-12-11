@@ -38,6 +38,8 @@
   "exclude": [
     "node_modules",
     "out",
-    "dist"
+    "dist",
+    "tests",
+    "src-tauri"
   ]
 }

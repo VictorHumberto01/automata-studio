@@ -160,8 +160,27 @@ export function Canvas({
         setView({ ...v, x: v.x - e.deltaX, y: v.y - e.deltaY });
       }
     };
+    // WebKit (Tauri on macOS) reports a trackpad pinch as events of its own
+    let k0 = 1;
+    const onGesture = (e: Event) => {
+      e.preventDefault();
+      const v = viewRef.current;
+      if (e.type === "gesturestart") k0 = v.k;
+      const g = e as Event & { scale: number; clientX: number; clientY: number };
+      const rect = svg.getBoundingClientRect();
+      const mx = g.clientX - rect.left;
+      const my = g.clientY - rect.top;
+      const k = clamp(k0 * g.scale, 0.2, 3);
+      setView({ k, x: mx - ((mx - v.x) / v.k) * k, y: my - ((my - v.y) / v.k) * k });
+    };
     svg.addEventListener("wheel", onWheel, { passive: false });
-    return () => svg.removeEventListener("wheel", onWheel);
+    svg.addEventListener("gesturestart", onGesture);
+    svg.addEventListener("gesturechange", onGesture);
+    return () => {
+      svg.removeEventListener("wheel", onWheel);
+      svg.removeEventListener("gesturestart", onGesture);
+      svg.removeEventListener("gesturechange", onGesture);
+    };
   }, []);
 
   const deleteSelection = useCallback(() => {

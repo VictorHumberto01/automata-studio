@@ -5,7 +5,7 @@
 import { useMemo, useState } from "react";
 import { completeDfa, splitMultiChar } from "@/lib/convert";
 import * as J from "@/lib/jflap";
-import { Config, RunResult, runToEnd, tracePath } from "@/lib/simulate";
+import { Config, RunResult, cellsOf, runToEnd, tracePath } from "@/lib/simulate";
 import type { Production } from "@/lib/store";
 import { analyze } from "@/lib/analyze";
 import { Automaton, BLANK, State, emptyAutomaton, isLambda, normEps, uid } from "@/lib/types";
@@ -155,6 +155,9 @@ export async function fastRun(a: Automaton, input: string) {
   const seen = new Set(queue.map((s) => s.c.key));
   let generated = queue.length;
   let warn = 10000;
+  // Tapes and stacks that keep growing fill the memory with fewer configurations
+  let cells = 0;
+  let warnCells = 1_000_000;
   let accepted = 0;
   while (queue.length) {
     const s = queue.shift()!;
@@ -184,10 +187,12 @@ export async function fastRun(a: Automaton, input: string) {
       if (seen.has(n.key)) continue;
       seen.add(n.key);
       generated++;
+      cells += cellsOf(n);
       queue.push({ id: "", c: n, state: isAccept(a, n, input) ? "accept" : "normal" });
     }
-    if (generated >= warn) {
-      warn *= 2;
+    if (generated >= warn || cells >= warnCells) {
+      warn = Math.max(warn, generated * 2);
+      warnCells = Math.max(warnCells, cells * 2);
       const ok = await jOption(`${generated} configurations have been generated.\nShould we continue?`, "Fast Run", ["Yes", "No"]);
       if (ok !== "Yes") return;
     }

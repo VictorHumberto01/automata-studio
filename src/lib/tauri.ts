@@ -30,6 +30,13 @@ if (isTauri) {
   };
   window.electronAPI = api;
   window.print = () => void invoke("window_control", { action: "print" });
+  // The web view's own ways to reload the page would throw the open documents away
+  window.addEventListener("contextmenu", (e) => {
+    if (!(e.target as Element).closest?.("input, textarea")) e.preventDefault();
+  });
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "F5" || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "r")) e.preventDefault();
+  });
   // Links that leave the app open in the browser
   document.addEventListener("click", (e) => {
     const a = (e.target as Element).closest?.<HTMLAnchorElement>('a[target="_blank"]');

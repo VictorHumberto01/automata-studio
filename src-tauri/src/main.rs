@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 use std::{
     collections::BTreeMap,
     future::Future,
-    path::PathBuf,
+    path::{Path, PathBuf},
     pin::Pin,
     sync::{Mutex, MutexGuard},
 };
@@ -123,6 +123,7 @@ fn create_window(app: &AppHandle, jflap: bool, docs: Vec<Value>) -> tauri::Resul
         .on_document_title_changed(|w, title| {
             let _ = w.set_title(&title);
         });
+    let b = if smoke::on() { b.initialization_script(smoke::SCRIPT) } else { b };
     let b = match from {
         Some(p) => b.position(p.x + 24.0, p.y + 24.0),
         None => b.center(),
@@ -350,7 +351,7 @@ async fn ask(app: &AppHandle, filters: Vec<Filter>, save_as: Option<String>) -> 
     rx.recv().await.flatten()
 }
 
-fn file_name(p: &PathBuf) -> String {
+fn file_name(p: &Path) -> String {
     p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
@@ -510,6 +511,101 @@ mod mac {
     }
 }
 
+/// The packaged app testing itself, see smoke.js
+mod smoke {
+    use super::*;
+
+    pub const SCRIPT: &str = include_str!("smoke.js");
+
+    pub fn on() -> bool {
+        std::env::var_os("AUTOMATA_SMOKE").is_some()
+    }
+
+    fn file() -> PathBuf {
+        std::env::temp_dir().join(format!("automata-smoke-{}", std::process::id()))
+    }
+
+    /// Ends the test: with an error, or well
+    fn end(error: Option<String>) -> ! {
+        let _ = std::fs::remove_file(file());
+        match error {
+            Some(e) => {
+                eprintln!("SMOKE FAILED: {e}");
+                std::process::exit(1)
+            }
+            None => {
+                println!("SMOKE OK");
+                std::process::exit(0)
+            }
+        }
+    }
+
+    pub fn watch() {
+        std::thread::spawn(|| {
+            std::thread::sleep(std::time::Duration::from_secs(90));
+            end(Some("it took too long".into()))
+        });
+    }
+
+    #[tauri::command]
+    pub fn smoke_file() -> PathBuf {
+        file()
+    }
+
+    #[tauri::command]
+    pub fn smoke_size() -> Option<u64> {
+        std::fs::metadata(file()).ok().map(|m| m.len())
+    }
+
+    #[tauri::command]
+    pub fn smoke_done(error: Option<String>) {
+        if on() {
+            end(error)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn settings(json: &str) -> Settings {
+        serde_json::from_str(json).unwrap()
+    }
+
+    #[test]
+    fn themes_that_are_only_light_ignore_the_mode() {
+        for mode in ["system", "light", "dark"] {
+            let s = settings(&format!(r#"{{"mode":"{mode}","accent":"jflap","lightOnly":true}}"#));
+            assert_eq!(s.theme(), Some(Theme::Light));
+        }
+        assert_eq!(settings(r#"{"mode":"dark"}"#).theme(), Some(Theme::Dark));
+        assert_eq!(settings(r#"{"mode":"system"}"#).theme(), None);
+    }
+
+    #[test]
+    fn missing_or_unknown_settings_have_defaults() {
+        let s = settings(r#"{"nonsense":1}"#);
+        assert_eq!((s.mode.as_str(), s.accent.as_str(), s.jflap), ("system", "violet", false));
+        assert_eq!(settings(r#"{"mode":"nonsense"}"#).theme(), None);
+    }
+
+    #[test]
+    fn only_web_links_are_opened() {
+        for url in ["file:///etc/passwd", "http://example.com", "/bin/sh", "javascript:1", ""] {
+            assert!(url_open(url).is_err(), "{url}");
+        }
+    }
+
+    #[test]
+    fn what_the_page_sends_to_save_is_understood() {
+        let s: Save = serde_json::from_str(r#"{"defaultName":"a.jff","content":"x","filters":[{"name":"JFLAP","extensions":["jff"]}]}"#).unwrap();
+        assert_eq!((s.default_name.as_deref(), s.file_path.is_none(), s.filters[0].extensions.len()), (Some("a.jff"), true, 1));
+        let s: Save = serde_json::from_str(r#"{"filePath":"/tmp/á.jff","content":"x"}"#).unwrap();
+        assert_eq!(file_name(s.file_path.as_deref().unwrap()), "á.jff");
+    }
+}
+
 fn main() {
     let app = tauri::Builder::default()
         .manage(State::default())
@@ -524,7 +620,10 @@ fn main() {
             file_open,
             file_save,
             url_open,
-            menus_set
+            menus_set,
+            smoke::smoke_file,
+            smoke::smoke_size,
+            smoke::smoke_done
         ])
         .on_window_event(on_window_event)
         .on_menu_event(|app, event| {
@@ -539,6 +638,11 @@ fn main() {
             let settings = load_settings(app);
             app.set_theme(settings.theme());
             state(app).settings = settings;
+            if smoke::on() {
+                smoke::watch();
+                // Whatever this machine was left with
+                state(app).settings = Settings::default();
+            }
             open_first(app);
             Ok(())
         })
@@ -553,11 +657,7 @@ fn main() {
             }
         }
         #[cfg(target_os = "macos")]
-        RunEvent::Reopen { has_visible_windows: false, .. } => {
-            if app.webview_windows().is_empty() {
-                open_first(app);
-            }
-        }
+        RunEvent::Reopen { has_visible_windows: false, .. } if app.webview_windows().is_empty() => open_first(app),
         _ => {}
     });
 }

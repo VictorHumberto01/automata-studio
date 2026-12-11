@@ -1,6 +1,6 @@
 # Automata Studio
 
-Editor e simulador de autômatos para desktop (Electron + Next.js), inspirado no JFLAP.
+Editor e simulador de autômatos para desktop (Tauri + Next.js), inspirado no JFLAP.
 
 ## Recursos
 
@@ -27,15 +27,27 @@ npm run dist      # gera instalador com electron-builder
 npm run dev:web   # apenas no navegador (http://localhost:3123)
 ```
 
-## Tauri (experimental)
+## Desktop
 
-Esta branch também roda sobre o [Tauri](https://tauri.app), que usa o navegador do sistema em vez de embutir um.
-A interface é a mesma; `src-tauri/` faz o papel de `electron/` e `src/lib/tauri.ts` liga os dois. Precisa do [Rust](https://rustup.rs).
+O app que sai nos releases usa o [Tauri](https://tauri.app), que aproveita o navegador do sistema e por isso gasta
+menos memória. Para compilar, precisa do [Rust](https://rustup.rs). O Electron (comandos acima) continua funcionando.
 
 ```bash
 npm run tauri:dev     # com hot reload
 npm run tauri:build   # gera o app em src-tauri/target/release/bundle
 ```
+
+A interface é a mesma nos dois: `src-tauri/` faz o papel de `electron/`, e `src/lib/tauri.ts` faz a ponte.
+
+## Testes
+
+```bash
+npm test              # tudo: tipos, lógica e interface
+npm run test:unit     # só a lógica (precisa do Bun)
+npm run test:e2e      # só a interface (antes: npx playwright install chromium webkit)
+```
+
+Um release só sai se todos passarem, e se o app abrir e funcionar no Windows, no Linux e no macOS.
 
 ## Atalhos do editor
 

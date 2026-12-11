@@ -17,7 +17,10 @@
     "dist": "npm run build && electron-builder",
     "lint": "tsc --noEmit",
     "tauri:dev": "tauri dev",
-    "tauri:build": "tauri build"
+    "tauri:build": "tauri build",
+    "test:unit": "bun test tests/unit",
+    "test:e2e": "npm run build && playwright test",
+    "test": "npm run lint && npm run test:unit && npm run test:e2e"
   },
   "build": {
     "appId": "com.automatastudio.app",
@@ -60,6 +63,7 @@
     ]
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/cli": "^2.13.0",

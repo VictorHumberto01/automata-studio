@@ -23,19 +23,31 @@ export interface SimState {
   accepted: Config[];
   /** Configurations that died on the last step (no applicable transition) */
   dead: Config[];
+  /** Shared by the states of one run: each step adds to it */
   visited: Set<string>;
+  /** How much the run has stored so far, see MAX_CELLS */
+  cells: number;
   status: RunStatus;
   steps: number;
 }
 
 export const MAX_ACTIVE = 5000;
 export const MAX_STEPS = 20000;
+/**
+ * Every configuration keeps its own tape or stack, so a machine that grows them forever would take all the memory
+ * long before MAX_STEPS. This bounds the cells stored in one run.
+ */
+export const MAX_CELLS = 4_000_000;
+
+/** What a configuration adds to that. A tape it shares costs only its share of the list of visited ones. */
+export function cellsOf(c: Config) {
+  const tape = Object.keys(c.tape).length;
+  return 1 + c.stack.length + (c.parent?.tape === c.tape ? Math.ceil(tape / 8) : tape);
+}
 
 function tapeKey(tape: Record<number, string>): string {
-  const keys = Object.keys(tape)
-    .map(Number)
-    .sort((a, b) => a - b);
-  return keys.map((k) => `${k}:${tape[k]}`).join(",");
+  const { text, start } = tapeString(tape);
+  return `${start}:${text}`;
 }
 
 function makeKey(a: Automaton, c: Pick<Config, "state" | "pos" | "stack" | "tape" | "head">): string {
@@ -56,6 +68,7 @@ export function startSim(a: Automaton, input: string): SimState {
     accepted: [],
     dead: [],
     visited: new Set(),
+    cells: 0,
     status: "running",
     steps: 0,
   };
@@ -114,10 +127,14 @@ export function successors(a: Automaton, c: Config, input: string, byFrom: Map<s
     } else {
       const cur = c.tape[c.head] ?? BLANK;
       if ((t.read || BLANK) === cur) {
-        const tape = { ...c.tape };
         const w = t.write || BLANK;
-        if (w === BLANK) delete tape[c.head];
-        else tape[c.head] = w;
+        // A tape is never changed once made, so configurations with the same one share it
+        let tape = c.tape;
+        if (w !== cur) {
+          tape = { ...tape };
+          if (w === BLANK) delete tape[c.head];
+          else tape[c.head] = w;
+        }
         const head = c.head + (t.move === "L" ? -1 : t.move === "S" ? 0 : 1);
         next = { ...c, state: t.to, tape, head };
       }
@@ -142,7 +159,7 @@ export function groupByFrom(a: Automaton): Map<string, Transition[]> {
 export function stepSim(a: Automaton, prev: SimState): SimState {
   if (prev.status !== "running") return prev;
   const byFrom = groupByFrom(a);
-  const visited = new Set(prev.visited);
+  const { visited } = prev;
   const next: Config[] = [];
   const dead: Config[] = [];
   for (const c of prev.active) {
@@ -161,10 +178,11 @@ export function stepSim(a: Automaton, prev: SimState): SimState {
     active: next.slice(0, MAX_ACTIVE),
     dead,
     visited,
+    cells: next.reduce((n, c) => n + cellsOf(c), prev.cells),
     steps: prev.steps + 1,
   };
   checkAccept(a, sim);
-  if (sim.status === "running" && (next.length > MAX_ACTIVE || sim.steps >= MAX_STEPS)) sim.status = "limit";
+  if (sim.status === "running" && (next.length > MAX_ACTIVE || sim.steps >= MAX_STEPS || sim.cells > MAX_CELLS)) sim.status = "limit";
   return sim;
 }
 
@@ -200,8 +218,12 @@ export function tracePath(c: Config): Config[] {
 export function tapeString(tape: Record<number, string>): { text: string; start: number } {
   const keys = Object.keys(tape).map(Number);
   if (!keys.length) return { text: "", start: 0 };
-  const min = Math.min(...keys);
-  const max = Math.max(...keys);
+  // Not Math.min(...keys): a long tape would be too many arguments
+  let [min, max] = [keys[0], keys[0]];
+  for (const k of keys) {
+    if (k < min) min = k;
+    if (k > max) max = k;
+  }
   let s = "";
   for (let i = min; i <= max; i++) s += tape[i] ?? BLANK;
   return { text: s, start: min };
