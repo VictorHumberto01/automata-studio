@@ -9,14 +9,15 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
   return invoke<T>(command, args);
 }
 
-export const canUpdate = () => isTauri;
+// Phones get new versions from a store
+export const canUpdate = () => isTauri && !/Android/.test(navigator.userAgent);
 
 /**
  * The version there is to update to, or null. Unless `again`, only the first window asks, once per run.
  * @throws when GitHub can't be reached, if `again`
  */
 export async function findUpdate(again = false): Promise<string | null> {
-  if (!isTauri) return null;
+  if (!canUpdate()) return null;
   try {
     return await call<string | null>("update_check", { again });
   } catch (e) {

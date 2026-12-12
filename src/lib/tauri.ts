@@ -4,26 +4,35 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
-import type { ElectronAPI } from "./platform";
+import { browserPick, type ElectronAPI } from "./platform";
+import type { Doc } from "./store";
 
 export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
+/** Phones have no file dialogs: what is open is kept in the app itself, between runs */
+const PHONE_DOCS = "phoneDocs";
+
 if (isTauri) {
   const ua = navigator.userAgent;
+  const phone = /Android/.test(ua);
   const api: ElectronAPI = {
     isElectron: true,
-    platform: /Mac/.test(ua) ? "darwin" : /Win/.test(ua) ? "win32" : "linux",
-    openFile: () => invoke("file_open"),
+    platform: phone ? "android" : /Mac/.test(ua) ? "darwin" : /Win/.test(ua) ? "win32" : "linux",
+    // A file chosen on a phone has no path to save back to
+    openFile: () => (phone ? browserPick().then((f) => f && { ...f, filePath: "" }) : invoke("file_open")),
     saveFile: (opts) => invoke("file_save", { opts }),
     onMenu: (cb) => {
       const off = getCurrentWebviewWindow().listen<string>("menu", (e) => cb(e.payload));
       return () => void off.then((f) => f());
     },
     setTheme: (opts) => invoke("theme_set", { opts }),
-    takeSession: () => invoke("session_take"),
-    putSession: (docs) => void invoke("session_put", { docs }),
+    takeSession: phone
+      ? async () => ({ jflap: false, docs: JSON.parse(localStorage.getItem(PHONE_DOCS) ?? "[]") as Doc[] })
+      : () => invoke("session_take"),
+    putSession: phone ? (docs) => localStorage.setItem(PHONE_DOCS, JSON.stringify(docs)) : (docs) => void invoke("session_put", { docs }),
     otherDocs: () => invoke("session_others"),
-    setJflap: (opts) => invoke("jflap_set", opts),
+    // JFLAP mode needs a window per document
+    setJflap: phone ? undefined : (opts) => invoke("jflap_set", opts),
     jflapOpen: (doc) => invoke("jflap_open", { doc }),
     setMenus: (menus) => void invoke("menus_set", { menus }),
     windowControl: (action) => void invoke("window_control", { action }),

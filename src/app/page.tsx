@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { CheckCircle2, AlertCircle, Info } from "lucide-react";
-import { adoptDocs, useActiveDoc, useStore } from "@/lib/store";
+import { adoptDocs, packDocs, useActiveDoc, useStore } from "@/lib/store";
 import { useMenus } from "@/lib/menu";
 import "@/lib/tauri"; // before anything asks for electron()
 import { electron } from "@/lib/platform";
@@ -42,6 +42,11 @@ export default function Page() {
         useStore.setState(jflap ? { docs: session.docs, activeId: session.docs[0].id } : adoptDocs(session.docs));
       useStore.setState({ jflapMode: jflap });
       setReady(true);
+      // The Android app keeps what is open for the next time
+      if (api?.platform === "android")
+        useStore.subscribe((s, p) => {
+          if (s.docs !== p.docs) api.putSession?.(packDocs(s.docs));
+        });
     })();
   }, []);
 

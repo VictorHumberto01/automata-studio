@@ -17,7 +17,8 @@ export function WindowControls() {
     window.addEventListener("resize", check);
     return () => window.removeEventListener("resize", check);
   }, []);
-  if (!api?.windowControl || api.platform === "darwin") return null;
+  // macOS has the system's, and a phone has no windows
+  if (!api?.windowControl || !["win32", "linux"].includes(api.platform)) return null;
   const control = api.windowControl;
   const button = (label: string, action: "minimize" | "maximize" | "close", icon: React.ReactNode) => (
     <button

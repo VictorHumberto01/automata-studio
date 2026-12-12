@@ -23,7 +23,8 @@ type Drag =
   | { kind: "move"; start: Pt; orig: Map<string, Pt>; moved: boolean }
   | { kind: "pan"; start: Pt; orig: View }
   | { kind: "marquee"; a: Pt; b: Pt; additive: boolean }
-  | { kind: "link"; from: string; cursor: Pt };
+  | { kind: "link"; from: string; cursor: Pt }
+  | { kind: "pinch"; distance: number; middle: Pt; orig: View };
 
 type Menu =
   | { x: number; y: number; kind: "state"; id: string }
@@ -305,8 +306,22 @@ export function Canvas({
 
   // ── Pointer handling ───────────────────────────────────────────
 
+  // Fingers on the screen: with two, they zoom and move the view
+  const touches = useRef(new Map<number, Pt>());
+  const pinch = (): { distance: number; middle: Pt } => {
+    const [a, b] = [...touches.current.values()];
+    const rect = svgRef.current!.getBoundingClientRect();
+    return { distance: Math.hypot(a.x - b.x, a.y - b.y) || 1, middle: { x: (a.x + b.x) / 2 - rect.left, y: (a.y + b.y) / 2 - rect.top } };
+  };
+
   const onPointerDown = (e: React.PointerEvent) => {
     setMenu(null);
+    if (e.pointerType === "touch") {
+      touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      (e.currentTarget as Element).setPointerCapture(e.pointerId);
+      if (touches.current.size === 2) return setDrag({ kind: "pinch", ...pinch(), orig: viewRef.current });
+      if (touches.current.size > 2) return;
+    }
     if (editing) return;
     const w = toWorld(e.clientX, e.clientY);
     const target = e.target as Element;
@@ -371,8 +386,18 @@ export function Canvas({
   };
 
   const onPointerMove = (e: React.PointerEvent) => {
+    if (touches.current.has(e.pointerId)) touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const d = dragRef.current;
     if (!d) return;
+    if (d.kind === "pinch") {
+      if (touches.current.size < 2) return;
+      const { distance, middle } = pinch();
+      const k = clamp((d.orig.k * distance) / d.distance, 0.2, 3);
+      // What was under the fingers stays under them
+      const wx = (d.middle.x - d.orig.x) / d.orig.k;
+      const wy = (d.middle.y - d.orig.y) / d.orig.k;
+      return setView({ k, x: middle.x - wx * k, y: middle.y - wy * k });
+    }
     const w = toWorld(e.clientX, e.clientY);
     if (d.kind === "pan") {
       setView({ ...d.orig, x: d.orig.x + e.clientX - d.start.x, y: d.orig.y + e.clientY - d.start.y });
@@ -400,9 +425,11 @@ export function Canvas({
   };
 
   const onPointerUp = (e: React.PointerEvent) => {
+    touches.current.delete(e.pointerId);
     const d = dragRef.current;
+    if (d?.kind === "pinch" && touches.current.size) return;
     setDrag(null);
-    if (!d) return;
+    if (!d || d.kind === "pinch") return;
     if (d.kind === "link") {
       const target = stateAt(a, toWorld(e.clientX, e.clientY), R);
       setHover(null);
@@ -476,6 +503,7 @@ export function Canvas({
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
         onDoubleClick={onDoubleClick}
         onContextMenu={onContextMenu}
       >

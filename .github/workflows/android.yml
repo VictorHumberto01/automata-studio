@@ -1,0 +1,108 @@
+# The Android app, built and tried on an emulator. Runs for the "android" branch only (and by hand): the desktop
+# releases come from release.yml. The APK is left as an artifact of the run.
+#
+# Signing: with the secrets ANDROID_KEYSTORE (the keystore, in base64) and ANDROID_KEYSTORE_PASSWORD, every APK has the
+# same signature and installs over the one before. Without them a throwaway key is made for each run, so to install a
+# newer one the older must be removed first.
+name: Android
+
+on:
+  push:
+    branches: [android]
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
+  apk:
+    name: APK
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Tools
+        run: |
+          sdkmanager --install "ndk;27.2.12479018" > /dev/null
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "VERSION=$(jq -r '.version | split(".")[:2] | join(".")' package.json).${{ github.run_number }}" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: npm version "$VERSION" --no-git-tag-version --allow-same-version
+      # The Android project is generated each time, from tauri.conf.json, with the app's icon
+      - run: npx tauri android init --ci
+      - run: npx tauri icon build/icon.png
+      # Phones (64 and 32 bits) and emulators
+      - run: npx tauri android build --apk --target aarch64 armv7 x86_64
+
+      - name: Sign
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          UNSIGNED=$(find src-tauri/gen/android/app/build/outputs/apk -name '*-unsigned.apk')
+          echo "$UNSIGNED"
+          [ "$(echo "$UNSIGNED" | grep -c .)" = 1 ]
+          if [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.jks"
+          else
+            echo "::warning::No ANDROID_KEYSTORE secret: signed with a key made for this run only"
+            KEYSTORE_PASSWORD=automata
+            keytool -genkeypair -keystore "$RUNNER_TEMP/release.jks" -storepass "$KEYSTORE_PASSWORD" -alias app \
+              -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Automata Studio"
+          fi
+          TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          mkdir dist
+          "$TOOLS/zipalign" -p -f 4 "$UNSIGNED" "$RUNNER_TEMP/aligned.apk"
+          "$TOOLS/apksigner" sign --ks "$RUNNER_TEMP/release.jks" --ks-pass "pass:$KEYSTORE_PASSWORD" --ks-key-alias app \
+            --out "dist/Automata-Studio-$VERSION-Android.apk" "$RUNNER_TEMP/aligned.apk"
+          "$TOOLS/apksigner" verify "dist/Automata-Studio-$VERSION-Android.apk"
+          ls -l dist
+
+      - name: Enable the emulator's acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Try it on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          script: bash .github/android-smoke.sh dist/Automata-Studio-${{ env.VERSION }}-Android.apk
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Android
+          path: |
+            dist/*.apk
+            dist/screen.png
+            dist/logcat.txt
+          if-no-files-found: warn

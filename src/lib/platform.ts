@@ -40,6 +40,10 @@ declare global {
 
 export const electron = () => (typeof window !== "undefined" ? window.electronAPI : undefined);
 
+/** The Android app: no files to save to, so documents stay in the app */
+export const isPhone = () => electron()?.platform === "android";
+const phoneSays = (text: string) => useStore.getState().showToast(text);
+
 function baseName(name: string) {
   return name.replace(/\.(automata|jff|json)$/i, "");
 }
@@ -53,7 +57,7 @@ function browserDownload(name: string, content: string, mime: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function browserPick(): Promise<{ name: string; content: string } | null> {
+export function browserPick(): Promise<{ name: string; content: string } | null> {
   return new Promise((resolve) => {
     const input = document.createElement("input");
     input.type = "file";
@@ -96,6 +100,11 @@ export async function saveFile(as = false, ext: "automata" | "jff" = "automata")
   const { docs, activeId, patchDoc, showToast } = useStore.getState();
   const doc = docs.find((d) => d.id === activeId);
   if (!doc) return false;
+  if (isPhone()) {
+    patchDoc(doc.id, { dirty: false });
+    phoneSays("No celular, os autômatos ficam guardados no próprio app");
+    return true;
+  }
   const path = as ? undefined : doc.filePath;
   const jff = path ? /\.jff$/i.test(path) : ext === "jff";
   const content = jff ? docToJff(doc) : toJson(doc.automaton);
@@ -119,6 +128,7 @@ export async function saveFile(as = false, ext: "automata" | "jff" = "automata")
 }
 
 export async function exportJff() {
+  if (isPhone()) return phoneSays("Exportar arquivos ainda não funciona no celular");
   const { docs, activeId, showToast } = useStore.getState();
   const doc = docs.find((d) => d.id === activeId);
   if (!doc) return;
@@ -180,6 +190,7 @@ export function canvasSvg(): { content: string; width: number; height: number } 
 }
 
 export async function exportSvg() {
+  if (isPhone()) return phoneSays("Exportar arquivos ainda não funciona no celular");
   const { docs, activeId, showToast } = useStore.getState();
   const doc = docs.find((d) => d.id === activeId);
   const content = canvasSvg()?.content;
@@ -196,6 +207,7 @@ export async function exportSvg() {
 
 /** Saves binary data, in the app or as a browser download. */
 export async function saveBytes(name: string, ext: string, bytes: Uint8Array, mime: string) {
+  if (isPhone()) return phoneSays("Exportar arquivos ainda não funciona no celular");
   const api = electron();
   if (!api) {
     const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: mime }));

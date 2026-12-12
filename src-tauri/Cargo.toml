@@ -4,6 +4,11 @@ version = "1.0.0"
 edition = "2021"
 license = "GPL-2.0-only"
 
+[lib]
+name = "automata_studio_lib"
+# A library for Android to load, and for the desktop executable (src/main.rs)
+crate-type = ["staticlib", "cdylib", "rlib"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
@@ -11,8 +16,11 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-rfd = "0.15"
 base64 = "0.22"
+
+# File dialogs, links and updates exist only on a desktop
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+rfd = "0.15"
 open = "5"
 tauri-plugin-updater = "2"
 

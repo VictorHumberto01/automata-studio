@@ -9,7 +9,7 @@ import { complementDfa, completeDfa, faToRegex, minimizeDfa, nfaToDfa } from "@/
 import * as J from "@/lib/jflap";
 import { layeredLayout } from "@/lib/layout";
 import { Menu, MenuItem, accel, accelLabel } from "@/lib/menu";
-import { exportJff, exportSvg, openFile, saveFile } from "@/lib/platform";
+import { exportJff, exportSvg, isPhone, openFile, saveFile } from "@/lib/platform";
 import { Doc, useActiveDoc, useStore } from "@/lib/store";
 import { ACCENTS, canvasStyle, isLightOnly } from "@/lib/theme";
 import { Automaton, EPSILON } from "@/lib/types";
@@ -255,7 +255,7 @@ export function useAppMenus(): Menu[] {
       ],
     },
     { label: "Tema de cor", sub: ACCENTS.map((x) => ({ label: x.name, checked: x.id === accent, act: () => s.setAccent(x.id) })) },
-    ...(canvasStyle(accent) === "jflap" ? [{ label: "Entrar no modo JFLAP", act: () => s.setJflapMode(true) }] : []),
+    ...(canvasStyle(accent) === "jflap" && !isPhone() ? [{ label: "Entrar no modo JFLAP", act: () => s.setJflapMode(true) }] : []),
     "-",
     { label: "Tela cheia", role: "togglefullscreen" },
     { label: "Ferramentas de desenvolvedor", role: "toggleDevTools" },
