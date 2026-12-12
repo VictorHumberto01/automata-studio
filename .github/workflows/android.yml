@@ -60,6 +60,13 @@ jobs:
       # The Android project is generated each time, from tauri.conf.json, with the app's icon
       - run: npx tauri android init --ci
       - run: npx tauri icon build/icon.png
+      # Our own MainActivity: keeps the app below Android's status bar
+      - name: MainActivity
+        run: |
+          ACTIVITY=$(find src-tauri/gen/android/app/src/main -name MainActivity.kt)
+          echo "$ACTIVITY"
+          [ "$(echo "$ACTIVITY" | grep -c .)" = 1 ]
+          cp .github/android/MainActivity.kt "$ACTIVITY"
       # Phones (64 and 32 bits) and emulators
       - run: npx tauri android build --apk --target aarch64 armv7 x86_64
 
