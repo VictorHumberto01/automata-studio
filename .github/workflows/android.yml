@@ -40,7 +40,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      # Its default list asks for "tools", a package that no longer exists
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
