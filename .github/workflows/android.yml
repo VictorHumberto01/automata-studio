@@ -121,8 +121,8 @@ jobs:
           name: Android
           path: |
             dist/*.apk
-            dist/screen.png
-            dist/logcat.txt
+            dist/*.png
+            dist/logcat*.txt
           if-no-files-found: warn
 
   release:

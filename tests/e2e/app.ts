@@ -139,6 +139,12 @@ export async function fakeDesktop(page: Page, opts: { platform?: string; jflap?:
         windowControl: (a: string) => d.controls.push(a),
       },
     });
+    // As src/lib/tauri.ts: Android has one window, and keeps JFLAP mode itself
+    if (o.platform === "android") {
+      const api = (window as unknown as { electronAPI: Record<string, unknown> }).electronAPI;
+      for (const k of ["otherDocs", "setJflap", "jflapOpen", "windowControl"]) delete api[k];
+      api.takeSession = async () => ({ jflap: localStorage.getItem("jflapMode") === "1" && localStorage.getItem("accent") === "jflap", docs: o.docs ?? [] });
+    }
   }, opts);
 }
 

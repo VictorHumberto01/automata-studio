@@ -255,7 +255,7 @@ export function useAppMenus(): Menu[] {
       ],
     },
     { label: "Tema de cor", sub: ACCENTS.map((x) => ({ label: x.name, checked: x.id === accent, act: () => s.setAccent(x.id) })) },
-    ...(canvasStyle(accent) === "jflap" && !isAndroid() ? [{ label: "Entrar no modo JFLAP", act: () => s.setJflapMode(true) }] : []),
+    ...(canvasStyle(accent) === "jflap" ? [{ label: "Entrar no modo JFLAP", act: () => s.setJflapMode(true) }] : []),
     "-",
     { label: "Tela cheia", role: "togglefullscreen" },
     { label: "Ferramentas de desenvolvedor", role: "toggleDevTools" },

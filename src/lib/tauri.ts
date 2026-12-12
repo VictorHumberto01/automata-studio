@@ -27,15 +27,17 @@ if (isTauri) {
     },
     setTheme: (opts) => invoke("theme_set", { opts }),
     takeSession: android
-      ? async () => ({ jflap: false, docs: JSON.parse(localStorage.getItem(ANDROID_DOCS) ?? "[]") as Doc[] })
+      ? async () => ({ jflap: localStorage.getItem("jflapMode") === "1" && localStorage.getItem("accent") === "jflap", docs: JSON.parse(localStorage.getItem(ANDROID_DOCS) ?? "[]") as Doc[] })
       : () => invoke("session_take"),
     putSession: android ? (docs) => localStorage.setItem(ANDROID_DOCS, JSON.stringify(docs)) : (docs) => void invoke("session_put", { docs }),
-    otherDocs: () => invoke("session_others"),
-    // JFLAP mode needs a window per document
-    setJflap: android ? undefined : (opts) => invoke("jflap_set", opts),
-    jflapOpen: (doc) => invoke("jflap_open", { doc }),
+    // Android has a single window: JFLAP mode draws its windows inside it, as in a browser
+    ...(!android && {
+      otherDocs: () => invoke("session_others"),
+      setJflap: (opts) => invoke("jflap_set", opts),
+      jflapOpen: (doc) => invoke("jflap_open", { doc }),
+      windowControl: (action) => void invoke("window_control", { action }),
+    }),
     setMenus: (menus) => void invoke("menus_set", { menus }),
-    windowControl: (action) => void invoke("window_control", { action }),
   };
   window.electronAPI = api;
   window.print = () => void invoke("window_control", { action: "print" });

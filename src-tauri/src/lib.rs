@@ -122,6 +122,8 @@ fn create_window(app: &AppHandle, jflap: bool, docs: Vec<Value>) -> tauri::Resul
     };
     let b = WebviewWindowBuilder::new(app, &label, WebviewUrl::default());
     let b = if smoke::on() { b.initialization_script(smoke::SCRIPT) } else { b };
+    // The Android test of mouse and keyboard (see .github/android-smoke.sh)
+    let b = if std::env::var("AUTOMATA_TEST").as_deref() == Ok("input") { b.initialization_script(smoke::INPUT) } else { b };
     #[cfg(desktop)]
     let b = shape(b, jflap, start, from);
     #[cfg(mobile)]
@@ -589,6 +591,7 @@ mod smoke {
     use super::*;
 
     pub const SCRIPT: &str = include_str!("smoke.js");
+    pub const INPUT: &str = include_str!("input-test.js");
 
     pub fn on() -> bool {
         std::env::var_os("AUTOMATA_SMOKE").is_some()

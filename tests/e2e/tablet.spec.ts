@@ -39,10 +39,22 @@ test.describe("in the Android app", () => {
     await app.start();
   });
 
-  test("there is no JFLAP mode, which needs windows", async ({ app, page }) => {
+  test("JFLAP mode draws its windows inside the app's single one", async ({ app, page }) => {
     await app.menu("Visualizar", "Tema de cor", "JFLAP");
-    await page.getByRole("button", { name: "Aparência" }).click();
-    await expect(page.getByText("Entrar no modo JFLAP")).toHaveCount(0);
+    await app.menu("Visualizar", "Entrar no modo JFLAP");
+    await expect(page.getByText("JFLAP 7.1")).toBeVisible();
+    await app.button("Finite Automaton").click();
+    await expect(page.getByText("JFLAP : <untitled1>")).toBeVisible();
+    await app.draw(150, 350);
+    await app.jmenu("File", "New...");
+    // The start window lists what is open, to go back to it
+    await page.getByRole("button", { name: "JFLAP : <untitled1>" }).click();
+    await expect(app.states()).toHaveCount(2);
+    // and it is still JFLAP mode when the app opens again
+    await page.reload();
+    await expect(page.getByText("JFLAP 7.1")).toBeVisible();
+    await app.jmenu("Preferences", "Return to Automata Studio");
+    await expect(page.getByRole("heading", { name: "Automata Studio" })).toBeVisible();
   });
 
   test("what is open is kept, and saving says so", async ({ app, page }) => {

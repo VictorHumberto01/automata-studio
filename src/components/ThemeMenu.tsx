@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, Monitor, Moon, Sun } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { accel, accelLabel } from "@/lib/menu";
-import { isAndroid } from "@/lib/platform";
 import { ACCENTS, ThemeMode, canvasStyle, findAccent, isLightOnly } from "@/lib/theme";
 import { computeEdges } from "@/lib/geometry";
 import { Automaton } from "@/lib/types";
@@ -122,7 +121,7 @@ export function ThemeMenu() {
             })}
           </div>
 
-          {canvasStyle(accent) === "jflap" && !isAndroid() && (
+          {canvasStyle(accent) === "jflap" && (
             <button
               onClick={() => setJflapMode(true)}
               className="mt-3 flex w-full items-center justify-between gap-3 rounded-xl border border-border bg-panel px-3 py-2 text-left transition-colors hover:bg-panel-2"
