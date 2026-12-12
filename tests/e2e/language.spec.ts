@@ -68,3 +68,17 @@ test("on macOS, from the menu bar", async ({ app, page }) => {
   await page.evaluate((id) => (window as unknown as { __menu: (c: string) => void }).__menu(`item:${id}`), item.id);
   await expect(page.getByRole("dialog").getByLabel(field, { exact: true })).toBeFocused();
 });
+
+test("the kind of machine can be chosen, among those that can be made", async ({ app, page }) => {
+  const kinds = page.getByRole("radiogroup", { name: "Tipo de autômato" });
+  await page.getByLabel(field, { exact: true }).fill("{a^n b^n | n ≥ 1}");
+  await expect(page.getByRole("status")).toContainText("Autômato de Pilha");
+  await expect(kinds.getByRole("radio", { name: "AFD" })).toHaveAttribute("title", /não é regular/);
+  await kinds.getByRole("radio", { name: "MT" }).click();
+  await expect(page.getByRole("status")).toContainText("Máquina de Turing");
+  await app.button("Gerar autômato").click();
+  await expect(page.locator("header nav")).toContainText("MT");
+  await app.button("Lote").click();
+  await app.button("Executar todas").click();
+  await expect(page.locator("aside tbody tr").first()).toContainText("ACEITA");
+});

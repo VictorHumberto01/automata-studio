@@ -180,3 +180,33 @@ describe("solving for exponents", () => {
     expect(linearSets([n], [[{ kind: "≥", e: { c: -5, coef: { n: 1 } } }, { kind: "≥", e: { c: 2, coef: { n: -1 } } }]])).toEqual([]);
   });
 });
+
+describe("choosing the kind of machine", () => {
+  const check = (text: string, kind: "fa" | "pda" | "tm", belongs: (w: string) => boolean, alphabet = "ab") => {
+    const l = understand(text, kind);
+    expect(l.automaton.type).toBe(kind);
+    for (const w of [...strings(alphabet, 7), "aabbaa", "abbaabba", "aaabbb"]) expect([kind, w, runToEnd(l.automaton, w).status === "accepted"]).toEqual([kind, w, belongs(w)]);
+  };
+  test("a regular language, on any of the three", () => {
+    for (const kind of ["fa", "pda", "tm"] as const) check("termina com ab", kind, (w) => w.endsWith("ab"));
+    expect(understand("termina com ab").kinds).toEqual(["fa", "pda", "tm"]);
+  });
+  test("a context-free one, on a stack or a tape", () => {
+    for (const kind of ["pda", "tm"] as const) {
+      check("{a^n b^n | n ≥ 1}", kind, runs(ab, (n, m) => n === m && n > 0));
+      check("palíndromos sobre {a,b}", kind, (w) => w === back(w));
+      check("{w w^R | w ∈ {a,b}*}", kind, (w) => w.length % 2 === 0 && w === back(w));
+      check("{w w^R | w ∈ {a,b}+}", kind, (w) => !!w && w.length % 2 === 0 && w === back(w));
+      check("{w c w^R | w ∈ {a,b}*}", kind, (w) => times(w, "c") === 1 && w === back(w) && w[(w.length - 1) / 2] === "c", "abc");
+      check("mesmo número de a's e b's", kind, (w) => times(w, "a") === times(w, "b"));
+    }
+  });
+  test("what can't be made says why", () => {
+    const l = understand("{a^n b^n}");
+    expect(l.kinds).toEqual(["pda", "tm"]);
+    expect(l.why.fa).toContain("não é regular");
+    expect(() => understand("{a^n b^n}", "fa")).toThrow("não é regular");
+    expect(() => understand("{a^n b^n c^n}", "pda")).toThrow(LanguageError);
+    expect(() => understand("mais a's do que b's", "tm")).toThrow("Ainda não sei");
+  });
+});

@@ -373,3 +373,49 @@ export function either(all: Automaton[]): Automaton {
   }
   return d.done();
 }
+
+// ── The same language, on a more powerful machine ────────────────
+
+/** A finite automaton as a pushdown one that never uses its stack */
+export const asPushdown = (a: Automaton): Automaton => ({ ...a, type: "pda", acceptance: "final", transitions: a.transitions.map((t) => ({ ...t, pop: "", push: "" })) });
+
+/** A deterministic finite automaton as a Turing machine that reads its tape left to right */
+export function asMachine(a: Automaton): Automaton {
+  const d = new Draft("tm");
+  const ids = new Map(a.states.map((s) => [s.id, d.state({ initial: s.initial })]));
+  const end = d.state({ final: true });
+  for (const t of a.transitions) d.edge(ids.get(t.from)!, ids.get(t.to)!, { read: t.read, write: t.read, move: "R" });
+  // A machine stops as soon as it reaches a final state: only at the end of the word may it
+  for (const s of a.states) if (s.final) d.edge(ids.get(s.id)!, end, { read: BLANK, write: BLANK, move: "S" });
+  return d.done();
+}
+
+/**
+ * Palindromes on a tape: erases the first symbol, checks that the last is the same, erases it, and so on.
+ * `odd`/`even`: which lengths are allowed; `center`: a symbol that must be in the middle, and only there.
+ */
+export function palindromeMachine(alphabet: string[], { odd, even, center = "", nonEmpty = false }: { odd: boolean; even: boolean; center?: string; nonEmpty?: boolean }): Automaton {
+  const d = new Draft("tm");
+  const [first, round, back, end] = [d.state({ initial: true }), d.state(), d.state(), d.state({ final: true })];
+  const tape = [...alphabet, ...(center ? [center] : [])];
+  for (const c of tape) d.edge(back, back, { read: c, write: c, move: "L" });
+  d.edge(back, round, { read: BLANK, write: BLANK, move: "R" });
+  for (const from of [first, round]) {
+    // What is left once the ends have been matched
+    if (center) {
+      const after = d.state();
+      d.edge(from, after, { read: center, write: BLANK, move: "R" });
+      d.edge(after, end, { read: BLANK, write: BLANK, move: "S" });
+    } else if (even && (from === round || !nonEmpty)) d.edge(from, end, { read: BLANK, write: BLANK, move: "S" });
+    for (const s of alphabet) {
+      const [go, last] = [d.state(), d.state()];
+      d.edge(from, go, { read: s, write: BLANK, move: "R" });
+      for (const c of tape) d.edge(go, go, { read: c, write: c, move: "R" });
+      d.edge(go, last, { read: BLANK, write: BLANK, move: "L" });
+      d.edge(last, back, { read: s, write: BLANK, move: "L" });
+      // The first symbol was also the last: a word of odd length
+      if (odd && !center) d.edge(last, end, { read: BLANK, write: BLANK, move: "S" });
+    }
+  }
+  return d.done();
+}

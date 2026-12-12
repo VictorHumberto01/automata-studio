@@ -17,6 +17,11 @@ export type LanguageClass = "regular" | "context-free" | "decidable";
 
 export interface Language {
   automaton: Automaton;
+  /** The kinds of machine that can be made for it, the simplest first */
+  kinds: Kind[];
+  /** Why not the others */
+  why: Partial<Record<Kind, string>>;
+  simplest: Kind;
   cls: LanguageClass;
   alphabet: string[];
   /** Whether the word belongs, straight from the description */
@@ -30,7 +35,10 @@ export interface Language {
 interface Parsed {
   alphabet: string[];
   has: (w: string) => boolean;
+  /** The simplest machine for it */
   build: () => Automaton;
+  /** A Turing machine, when the simplest machine has a stack and a tape version is known */
+  machine?: () => Automaton;
   /** Words that likely belong, for when they are too rare to come across */
   some?: () => string[];
 }
@@ -222,6 +230,7 @@ function blocksLanguage(blocks: Block[], conditions: string): Parsed {
       if (!sets.length) throw new LanguageError("Nenhuma palavra satisfaz essas condições: a linguagem é vazia.");
       return B.isRegular(sets) || B.isContextFree(sets) ? B.blocksAutomaton(texts, sets) : B.blocksMachine(texts, sets);
     },
+    machine: texts.every((t) => t.length === 1) ? () => B.blocksMachine(texts, sets) : undefined,
     some: () =>
       unique(
         sets.flatMap(({ base, periods }) => {
@@ -362,7 +371,15 @@ function piecesLanguage(pieces: Piece[], about: Map<string, Condition[]>, given:
       )
     );
   };
-  return { alphabet: unique([...alphabet, ...text]).sort(), has, build, some };
+  // On a tape: wwᴿ, or wcwᴿ, when w can be any word (or any but the empty one)
+  const mirror = pieces.length >= 2 && pieces.length <= 3 && "word" in pieces[0] && "word" in pieces[pieces.length - 1] && pieces[0].word === (pieces[pieces.length - 1] as { word: string }).word && pieces[0].reversed !== (pieces[pieces.length - 1] as { reversed: boolean }).reversed;
+  const middle = pieces.length === 3 ? pieces[1] : null;
+  const center = middle && "text" in middle && middle.text.length === 1 && !alphabet.includes(middle.text) ? middle.text : middle ? null : "";
+  const c = condition(names[0]);
+  const free = ["", ...words(alphabet, 60)].every((w) => satisfies(c, w) || w === "");
+  const machine =
+    mirror && center !== null && free && names.length === 1 ? () => B.palindromeMachine(alphabet, { odd: false, even: true, center, nonEmpty: !satisfies(c, "") }) : undefined;
+  return { alphabet: unique([...alphabet, ...text]).sort(), has, build, some, machine };
 }
 
 // ── Conditions on a word ─────────────────────────────────────────
@@ -436,7 +453,16 @@ function conditionLanguage(c: Condition, alphabet: string[]): Parsed {
     if (all.some((a) => a.type === "tm") && all.length > 1) throw new LanguageError("Essa combinação de condições é complicada demais para gerar o autômato.");
     return B.either(all);
   };
-  return { alphabet, has, build };
+  // On a tape: palindromes, or as many of one symbol as of another
+  const machine = (() => {
+    if (c.kind === "palindrome") return () => B.palindromeMachine(alphabet, { odd: true, even: true });
+    if (c.kind !== "count") return undefined;
+    const { weights, c: k, op } = c.count(alphabet);
+    const used = alphabet.filter((x) => weights[x]);
+    if (op !== "=" || k || used.length !== 2 || weights[used[0]] + weights[used[1]] || Math.abs(weights[used[0]]) !== 1) return undefined;
+    return () => B.equalCounts(used, alphabet);
+  })();
+  return { alphabet, has, build, machine };
 }
 
 // ── All together ─────────────────────────────────────────────────
@@ -586,9 +612,32 @@ const almost = (w: string) =>
 
 const CHECKED = 400;
 
-export function understand(src: string): Language {
-  const { alphabet, has, build, some } = parse(src);
-  const automaton = build();
+export type Kind = "fa" | "pda" | "tm";
+
+const NAMES: Record<Kind, string> = { fa: "autômato finito", pda: "autômato de pilha", tm: "máquina de Turing" };
+
+/**
+ * @param want the kind of machine: by default, the simplest one there is for the language.
+ * The result says which kinds there are (`kinds`), and why not the others (`why`).
+ */
+export function understand(src: string, want?: Kind): Language {
+  const { alphabet, has, build, some, machine } = parse(src);
+  const simplest = build();
+  const why: Partial<Record<Kind, string>> = {};
+  const makers: Partial<Record<Kind, () => Automaton>> = { [simplest.type]: () => simplest };
+  if (simplest.type === "fa") {
+    makers.pda = () => B.asPushdown(simplest);
+    makers.tm = () => B.asMachine(simplest);
+  } else {
+    why.fa = `Essa linguagem não é regular: nenhum ${NAMES.fa} a reconhece.`;
+    if (simplest.type === "pda") {
+      if (machine) makers.tm = machine;
+      else why.tm = `Ainda não sei gerar uma ${NAMES.tm} para essa linguagem.`;
+    } else why.pda = `Essa linguagem precisa de uma ${NAMES.tm}: não sei gerar um ${NAMES.pda} para ela.`;
+  }
+  const kind = want ?? simplest.type;
+  if (!makers[kind]) throw new LanguageError(why[kind]!);
+  const automaton = makers[kind]!();
   // All the short words, some that belong, and some that almost do
   const first = words(alphabet, CHECKED);
   const belonging = unique([...(some?.() ?? []).filter((w) => w.length <= 16), ...first.filter(has).slice(0, 12)]);
@@ -612,6 +661,9 @@ export function understand(src: string): Language {
   const alike = new Set(variants);
   return {
     automaton,
+    kinds: (["fa", "pda", "tm"] as Kind[]).filter((k) => makers[k]),
+    why,
+    simplest: simplest.type,
     cls,
     alphabet,
     has,

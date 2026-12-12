@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Check, Wand2, X } from "lucide-react";
-import { Language, LanguageError, understand } from "@/lib/language";
+import { Kind, Language, LanguageError, understand } from "@/lib/language";
 import { useStore } from "@/lib/store";
 import { BLANK, EPSILON, TYPE_LABEL } from "@/lib/types";
 import { closeModal, showModal } from "./Modal";
@@ -10,15 +10,32 @@ import { Badge, Button, cx } from "./ui";
 
 const EXAMPLES = ["{aⁿbⁿ | n ≥ 0}", "termina com ab e tem número par de a's", "{wwᴿ | w ∈ {a,b}*}", "{w ∈ {a,b}* | #a(w) = #b(w)}", "{aⁿbⁿcⁿ | n ≥ 1}"];
 
-type Reading = { language: Language } | { error: string } | null;
+type Reading = { language: Language } | { error: string; kinds?: Language["kinds"]; why?: Language["why"] } | null;
 
-function read(src: string): Reading {
+const KINDS: { id: Kind | null; label: string }[] = [
+  { id: null, label: "Automático" },
+  { id: "fa", label: "AFD" },
+  { id: "pda", label: "AP" },
+  { id: "tm", label: "MT" },
+];
+
+function read(src: string, want: Kind | null): Reading {
   if (!src.trim()) return null;
-  try {
-    return { language: understand(src) };
-  } catch (e) {
+  const wrong = (e: unknown) => {
     if (!(e instanceof LanguageError)) console.warn(e);
-    return { error: e instanceof LanguageError ? e.message : "Não consegui gerar o autômato dessa linguagem." };
+    return e instanceof LanguageError ? e.message : "Não consegui gerar o autômato dessa linguagem.";
+  };
+  let simplest: Language;
+  try {
+    simplest = understand(src);
+  } catch (e) {
+    return { error: wrong(e) };
+  }
+  if (!want || want === simplest.simplest) return { language: simplest };
+  try {
+    return { language: understand(src, want) };
+  } catch (e) {
+    return { error: wrong(e), kinds: simplest.kinds, why: simplest.why };
   }
 }
 
@@ -28,14 +45,15 @@ export const openLanguage = () => showModal("Novo a partir da linguagem", <Langu
 /** Write a language, see how it was understood, and get an automaton for it */
 export function LanguagePanel({ autoFocus = false, onDone }: { autoFocus?: boolean; onDone?: () => void }) {
   const [src, setSrc] = useState("");
+  const [want, setWant] = useState<Kind | null>(null);
   const [reading, setReading] = useState<Reading>(null);
   // What is half written is wrong more often than not: complain only when asked to
   const [insist, setInsist] = useState(false);
 
   useEffect(() => {
-    const t = setTimeout(() => setReading(read(src)), 180);
+    const t = setTimeout(() => setReading(read(src, want)), 180);
     return () => clearTimeout(t);
-  }, [src]);
+  }, [src, want]);
 
   const type = (s: string) => {
     setSrc(s);
@@ -44,7 +62,7 @@ export function LanguagePanel({ autoFocus = false, onDone }: { autoFocus?: boole
 
   const create = () => {
     // Enter may come before the preview does
-    const r = read(src);
+    const r = read(src, want);
     setReading(r);
     setInsist(true);
     if (!r || "error" in r) return;
@@ -59,6 +77,9 @@ export function LanguagePanel({ autoFocus = false, onDone }: { autoFocus?: boole
 
   const language = reading && "language" in reading ? reading.language : null;
   const error = reading && "error" in reading ? reading.error : null;
+  // Which kinds this language allows, and why not the others
+  const kinds = language?.kinds ?? (reading && "kinds" in reading ? reading.kinds : undefined);
+  const why = language?.why ?? (reading && "why" in reading ? reading.why : undefined);
 
   return (
     <div>
@@ -77,6 +98,34 @@ export function LanguagePanel({ autoFocus = false, onDone }: { autoFocus?: boole
         <Button variant="primary" className="!h-[38px] shrink-0 whitespace-nowrap" icon={<Wand2 size={14} />} onClick={create} disabled={!src.trim()}>
           Gerar autômato
         </Button>
+      </div>
+
+      <div role="radiogroup" aria-label="Tipo de autômato" className="mt-2.5 flex items-center gap-2">
+        <span className="text-[11px] text-faint">Gerar</span>
+        <div className="flex rounded-lg border border-border bg-panel-2 p-0.5">
+          {KINDS.map((k) => {
+            const off = !!k.id && !!kinds && !kinds.includes(k.id);
+            return (
+              <button
+                key={k.label}
+                role="radio"
+                aria-checked={want === k.id}
+                title={off ? why?.[k.id!] : k.id === null ? "A máquina mais simples que reconhece a linguagem" : undefined}
+                className={cx(
+                  "rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors",
+                  want === k.id ? "bg-elev text-text shadow-sm ring-1 ring-border" : "text-muted hover:text-text",
+                  off && "opacity-40"
+                )}
+                onClick={() => {
+                  setWant(k.id);
+                  setInsist(false);
+                }}
+              >
+                {k.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {!src.trim() && (
