@@ -62,6 +62,8 @@ test("from the menu, over an open automaton", async ({ app, page }) => {
 test("on macOS, from the menu bar", async ({ app, page }) => {
   await fakeDesktop(page, { platform: "darwin" });
   await app.start();
+  // The menus reach the menu bar once the page is up
+  await expect.poll(async () => (await app.desktop()).menus.length).toBeGreaterThan(0);
   const item = (await app.desktop()).menus[0].submenu.find((i) => i.label === "Novo a partir da linguagem…")!;
   await page.evaluate((id) => (window as unknown as { __menu: (c: string) => void }).__menu(`item:${id}`), item.id);
   await expect(page.getByRole("dialog").getByLabel(field, { exact: true })).toBeFocused();

@@ -88,6 +88,7 @@ test.describe("menus", () => {
     await app.start();
     await app.example("AFN-ε — contém");
     await expect(app.button("Menu")).toHaveCount(0);
+    await expect.poll(async () => (await app.desktop()).menus.length).toBe(7);
     const menus = async () => (await app.desktop()).menus;
     expect((await menus()).map((m) => m.label)).toEqual(["Arquivo", "Editar", "Entrada", "Testar", "Visualizar", "Converter", "Ajuda"]);
     // Choosing there works here
@@ -116,6 +117,8 @@ test.describe("JFLAP windows", () => {
   test("closing what wasn't saved asks first, and Save writes .jff", async ({ app, page }) => {
     await fakeDesktop(page, { jflap: true, docs: [doc] });
     await app.start();
+    // The editor answers to keys once it is there
+    await expect(app.states()).toHaveCount(3);
     await page.keyboard.press("s");
     await app.click(await app.at(100, 60));
     await expect(app.states()).toHaveCount(4);
@@ -190,6 +193,7 @@ test.describe("updates", () => {
     await page.clock.install();
     await fakeTauri(page, "9.9.9");
     await app.start();
+    await expect(page.getByRole("heading", { name: "Automata Studio" })).toBeVisible();
     await page.clock.runFor(5000);
     const notice = page.getByRole("status").filter({ hasText: "Versão 9.9.9 disponível" });
     await expect(notice).toBeVisible();
@@ -214,8 +218,9 @@ test.describe("updates", () => {
     await page.clock.install();
     await fakeTauri(page, null);
     await app.start();
+    await expect(page.getByRole("heading", { name: "Automata Studio" })).toBeVisible();
     await page.clock.runFor(5000);
-    expect(await calls(page)).toContain("update_check");
+    await expect.poll(() => calls(page)).toContain("update_check");
     await expect(page.getByText("disponível")).toHaveCount(0);
   });
 });
