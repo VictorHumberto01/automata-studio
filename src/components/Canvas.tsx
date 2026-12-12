@@ -67,6 +67,7 @@ export function Canvas({
   const [panReady, setPanReady] = useState(false);
 
   const accent = useStore((s) => s.accent);
+  const coarse = useCoarse();
   const resolvedTheme = useStore((s) => s.resolvedTheme);
   const cur = useMemo(() => {
     const ac = findAccent(accent);
@@ -571,7 +572,7 @@ export function Canvas({
                   d={e.path}
                   fill="none"
                   stroke="transparent"
-                  strokeWidth={14}
+                  strokeWidth={coarse ? 28 : 14}
                   data-edge={e.transitions[0].id}
                   style={{ cursor: edgeCursor }}
                 />
@@ -949,7 +950,7 @@ function MenuItem({
   return (
     <button
       className={cx(
-        "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px] hover:bg-panel-2",
+        "touch-row flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px] hover:bg-panel-2",
         danger ? "text-bad" : "text-text"
       )}
       onClick={onClick}
@@ -964,3 +965,10 @@ function MenuSep() {
   return <div className="my-1 h-px bg-border" />;
 }
 
+
+/** A touch screen: fingers need bigger targets than a mouse pointer */
+function useCoarse() {
+  const [coarse, setCoarse] = useState(false);
+  useEffect(() => setCoarse(window.matchMedia("(pointer: coarse)").matches), []);
+  return coarse;
+}

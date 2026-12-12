@@ -418,7 +418,7 @@ fn url_open(url: &str) -> Result<(), String> {
     Err("links can't be opened here yet".into())
 }
 
-/// Phones have no file dialogs: the documents are kept by the page instead
+/// Android has no file dialogs: the documents are kept by the page instead
 #[cfg(mobile)]
 async fn ask(_app: &AppHandle, _filters: Vec<Filter>, _save_as: Option<String>) -> Option<PathBuf> {
     None
@@ -546,7 +546,7 @@ mod mac {
     }
 }
 
-/// New versions, from the releases on GitHub (see release.yml for what they publish). Phones get them from a store.
+/// New versions, from the releases on GitHub (see release.yml for what they publish). Android gets them from a store.
 #[cfg(desktop)]
 mod update {
     use super::*;

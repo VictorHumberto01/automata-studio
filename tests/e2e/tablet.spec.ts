@@ -1,7 +1,7 @@
 import { expect, fakeDesktop, test } from "./app";
 
-test.describe("on a narrow screen", () => {
-  test.use({ viewport: { width: 420, height: 860 } });
+test.describe("on a tablet held upright", () => {
+  test.use({ viewport: { width: 800, height: 1280 }, hasTouch: true });
 
   test("the side panel is a drawer", async ({ app, page }) => {
     await app.start();
@@ -15,7 +15,21 @@ test.describe("on a narrow screen", () => {
     await page.getByRole("button", { name: "Fechar painel" }).click();
     await expect(page.locator("aside")).toBeHidden();
     // The canvas has the room
-    expect((await app.canvas().boundingBox())!.width).toBeGreaterThan(300);
+    expect((await app.canvas().boundingBox())!.width).toBeGreaterThan(700);
+  });
+});
+
+test.describe("on a tablet held sideways", () => {
+  test.use({ viewport: { width: 1280, height: 800 }, hasTouch: true });
+
+  test("canvas and side panel side by side, and targets a finger can hit", async ({ app, page }) => {
+    await app.start();
+    await app.example("AFD — termina");
+    await expect(page.locator("aside")).toBeVisible();
+    for (const tool of ["Selecionar e mover", "Criar estado"]) {
+      const box = (await page.getByRole("button", { name: tool }).boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
   });
 });
 

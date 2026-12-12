@@ -9,7 +9,7 @@ import { complementDfa, completeDfa, faToRegex, minimizeDfa, nfaToDfa } from "@/
 import * as J from "@/lib/jflap";
 import { layeredLayout } from "@/lib/layout";
 import { Menu, MenuItem, accel, accelLabel } from "@/lib/menu";
-import { exportJff, exportSvg, isPhone, openFile, saveFile } from "@/lib/platform";
+import { exportJff, exportSvg, isAndroid, openFile, saveFile } from "@/lib/platform";
 import { Doc, useActiveDoc, useStore } from "@/lib/store";
 import { ACCENTS, canvasStyle, isLightOnly } from "@/lib/theme";
 import { Automaton, EPSILON } from "@/lib/types";
@@ -255,7 +255,7 @@ export function useAppMenus(): Menu[] {
       ],
     },
     { label: "Tema de cor", sub: ACCENTS.map((x) => ({ label: x.name, checked: x.id === accent, act: () => s.setAccent(x.id) })) },
-    ...(canvasStyle(accent) === "jflap" && !isPhone() ? [{ label: "Entrar no modo JFLAP", act: () => s.setJflapMode(true) }] : []),
+    ...(canvasStyle(accent) === "jflap" && !isAndroid() ? [{ label: "Entrar no modo JFLAP", act: () => s.setJflapMode(true) }] : []),
     "-",
     { label: "Tela cheia", role: "togglefullscreen" },
     { label: "Ferramentas de desenvolvedor", role: "toggleDevTools" },
@@ -317,7 +317,7 @@ function Entries({ items, close }: { items: MenuItem[]; close: () => void }) {
       <div key={it.label} className={cx(it.sub && !it.off && "flyout", "relative")}>
         <button
           disabled={it.off}
-          className="flex w-full items-center gap-2 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-left text-[13px] text-text hover:bg-panel-2 disabled:opacity-40"
+          className="touch-row flex w-full items-center gap-2 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-left text-[13px] text-text hover:bg-panel-2 disabled:opacity-40"
           onClick={() => {
             if (it.sub) return;
             close();
@@ -359,7 +359,7 @@ export function Hamburger({ menus }: { menus: Menu[] }) {
         title="Menu"
         aria-label="Menu"
         aria-expanded={open}
-        className={cx("grid h-8 w-8 place-items-center rounded-lg transition-colors", open ? "bg-panel-2 text-text" : "text-muted hover:bg-panel-2 hover:text-text")}
+        className={cx("touch-target grid h-8 w-8 place-items-center rounded-lg transition-colors", open ? "bg-panel-2 text-text" : "text-muted hover:bg-panel-2 hover:text-text")}
         onClick={() => setOpen(!open)}
       >
         <MenuIcon size={16} />

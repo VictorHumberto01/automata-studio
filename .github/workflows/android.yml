@@ -1,4 +1,4 @@
-# The Android app, built and tried on an emulator. Runs for the "android" branch only (and by hand): the desktop
+# The Android (tablet) app, built and tried on a tablet emulator. Runs for the "android" branch only (and by hand): the desktop
 # releases come from release.yml. The APK is left as an artifact of the run.
 #
 # Signing: with the secrets ANDROID_KEYSTORE (the keystore, in base64) and ANDROID_KEYSTORE_PASSWORD, every APK has the
@@ -95,6 +95,8 @@ jobs:
           api-level: 34
           arch: x86_64
           target: google_apis
+          # The app is made for tablets
+          profile: pixel_tablet
           script: bash .github/android-smoke.sh dist/Automata-Studio-${{ env.VERSION }}-Android.apk
 
       - uses: actions/upload-artifact@v4

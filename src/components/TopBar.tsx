@@ -155,7 +155,7 @@ function TopIcon({
     <button
       title={label}
       aria-label={label}
-      className="grid h-8 w-8 place-items-center rounded-lg text-muted transition-colors hover:bg-panel-2 hover:text-text disabled:pointer-events-none disabled:opacity-35"
+      className="touch-target grid h-8 w-8 place-items-center rounded-lg text-muted transition-colors hover:bg-panel-2 hover:text-text disabled:pointer-events-none disabled:opacity-35"
       {...rest}
     >
       {children}

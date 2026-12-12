@@ -46,7 +46,7 @@ export function IconButton({
       aria-label={label}
       title={shortcut ? `${label} (${shortcut})` : label}
       className={cx(
-        "group relative grid h-9 w-9 place-items-center rounded-lg transition-all",
+        "touch-target group relative grid h-9 w-9 place-items-center rounded-lg transition-all",
         "disabled:pointer-events-none disabled:opacity-35",
         active ? "bg-accent text-accent-fg shadow-sm" : "text-muted hover:bg-panel-2 hover:text-text",
         className

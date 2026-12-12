@@ -260,3 +260,15 @@ textarea {
 .flyout:focus-within > .flyout-menu {
   display: block;
 }
+
+/* Touch screens (the Android tablet app): targets a finger can hit */
+@media (pointer: coarse) {
+  .touch-target {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .flyout-menu button,
+  .touch-row {
+    min-height: 44px;
+  }
+}

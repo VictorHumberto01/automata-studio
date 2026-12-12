@@ -9,7 +9,7 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
   return invoke<T>(command, args);
 }
 
-// Phones get new versions from a store
+// Android gets new versions from a store
 export const canUpdate = () => isTauri && !/Android/.test(navigator.userAgent);
 
 /**
