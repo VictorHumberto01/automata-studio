@@ -28,6 +28,9 @@ export const accel = (key: string, shift = false) => `CmdOrCtrl+${shift ? "Shift
 
 const isMac = () => /Mac/.test(navigator.platform);
 
+/** "⌘" on a Mac, "Ctrl" elsewhere */
+export const modKey = () => (isMac() ? "⌘" : "Ctrl");
+
 /** How a shortcut is shown to the user */
 export function accelLabel(a: string): string {
   const key = a.split("+").pop()!;

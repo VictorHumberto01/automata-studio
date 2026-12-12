@@ -6,6 +6,7 @@ import { BLANK, normEps, showSym } from "@/lib/types";
 import { RunResult, runToEnd } from "@/lib/simulate";
 import { Doc, useStore } from "@/lib/store";
 import { Button, Section, cx } from "./ui";
+import { accel, accelLabel } from "@/lib/menu";
 import { StatusBadge } from "./SimulatePanel";
 
 export function BatchPanel({ doc }: { doc: Doc }) {
@@ -55,7 +56,7 @@ export function BatchPanel({ doc }: { doc: Doc }) {
           <Button variant="primary" icon={<ListChecks size={14} />} onClick={run} disabled={!lines.length}>
             Executar todas
           </Button>
-          <span className="text-[11px] text-faint">{a.type === "tm" ? "□ = fita vazia" : "ε ou λ = cadeia vazia"} · ⌘↵</span>
+          <span className="text-[11px] text-faint">{a.type === "tm" ? "□ = fita vazia" : "ε ou λ = cadeia vazia"} · {accelLabel(accel("Enter"))}</span>
         </div>
       </Section>
       {results && (

@@ -20,6 +20,7 @@ import { BatchPanel } from "./BatchPanel";
 import { ConvertPanel } from "./ConvertPanel";
 import { InfoPanel } from "./InfoPanel";
 import { SidePanel } from "./SidePanel";
+import { accel, accelLabel } from "@/lib/menu";
 import { IconButton, cx } from "./ui";
 
 const TOOLS: { id: Tool; label: string; key: string; icon: React.ReactNode; hint: string }[] = [
@@ -55,10 +56,10 @@ export function DocView({ doc }: { doc: Doc }) {
           </IconButton>
         ))}
         <div className="my-2 h-px w-7 bg-border" />
-        <IconButton label="Desfazer" shortcut="⌘Z" onClick={undo} disabled={!doc.past.length}>
+        <IconButton label="Desfazer" shortcut={accelLabel(accel("Z"))} onClick={undo} disabled={!doc.past.length}>
           <Undo2 size={17} />
         </IconButton>
-        <IconButton label="Refazer" shortcut="⇧⌘Z" onClick={redo} disabled={!doc.future.length}>
+        <IconButton label="Refazer" shortcut={accelLabel(accel("Z", true))} onClick={redo} disabled={!doc.future.length}>
           <Redo2 size={17} />
         </IconButton>
         <div className="my-2 h-px w-7 bg-border" />
@@ -72,7 +73,7 @@ export function DocView({ doc }: { doc: Doc }) {
         >
           <LayoutGrid size={17} />
         </IconButton>
-        <IconButton label="Ajustar à tela" shortcut="⌘0" onClick={requestFit}>
+        <IconButton label="Ajustar à tela" shortcut={accelLabel(accel("0"))} onClick={requestFit}>
           <Focus size={17} />
         </IconButton>
         <IconButton label="Destacar não-determinismo" active={showNondet} onClick={() => patchUi({ showNondet: !showNondet })}>

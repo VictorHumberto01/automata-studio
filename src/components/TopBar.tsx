@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Download, FolderOpen, Plus, Save, X, Home as HomeIcon } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { electron, exportJff, exportSvg, openFile, saveFile } from "@/lib/platform";
-import { Menu, nativeMenus } from "@/lib/menu";
+import { Menu, accel, accelLabel, nativeMenus } from "@/lib/menu";
 import { TYPE_SHORT } from "@/lib/types";
 import { Hamburger } from "./AppMenus";
 import { Logo } from "./Home";
@@ -107,10 +107,10 @@ export function TopBar({ menus }: { menus: Menu[] }) {
       </nav>
 
       <div className="no-drag flex items-center gap-0.5">
-        <TopIcon label="Abrir (⌘O)" onClick={openFile}>
+        <TopIcon label={`Abrir (${accelLabel(accel("O"))})`} onClick={openFile}>
           <FolderOpen size={15} />
         </TopIcon>
-        <TopIcon label="Salvar (⌘S)" onClick={() => saveFile()} disabled={!activeId}>
+        <TopIcon label={`Salvar (${accelLabel(accel("S"))})`} onClick={() => saveFile()} disabled={!activeId}>
           <Save size={15} />
         </TopIcon>
         <div className="relative" ref={exportRef}>

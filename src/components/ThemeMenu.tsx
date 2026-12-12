@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, Monitor, Moon, Sun } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { accel, accelLabel } from "@/lib/menu";
 import { ACCENTS, ThemeMode, canvasStyle, findAccent, isLightOnly } from "@/lib/theme";
 import { computeEdges } from "@/lib/geometry";
 import { Automaton } from "@/lib/types";
@@ -81,7 +82,7 @@ export function ThemeMenu() {
               : themeMode === "system"
               ? `Seguindo o sistema operacional · agora ${resolved === "dark" ? "escuro" : "claro"}`
               : "Alternar claro/escuro rapidamente:"}{" "}
-            {!lightOnly && themeMode !== "system" && <Kbd>⇧⌘L</Kbd>}
+            {!lightOnly && themeMode !== "system" && <Kbd>{accelLabel(accel("L", true))}</Kbd>}
           </p>
 
           <div className="mb-2 mt-4 text-[11px] font-semibold uppercase tracking-wider text-faint">Tema de cor</div>

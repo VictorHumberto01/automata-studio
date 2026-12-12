@@ -8,6 +8,7 @@ import { openFile } from "@/lib/platform";
 import { MachineType, TYPE_SHORT } from "@/lib/types";
 import { RegexToFa } from "./ConvertPanel";
 import { openLanguage } from "./LanguagePanel";
+import { accel, accelLabel, modKey } from "@/lib/menu";
 import { ChomskyDiagram, LevelId, MiniVenn, levelName } from "./ChomskyDiagram";
 import { Badge, Button, Kbd } from "./ui";
 
@@ -152,7 +153,7 @@ export function Home() {
             Abrir arquivo…
           </Button>
           <span className="text-[12px] text-faint">
-            Suporta <span className="font-mono text-muted">.automata</span> e arquivos <span className="font-mono text-muted">.jff</span> do JFLAP · <Kbd>⌘O</Kbd>
+            Suporta <span className="font-mono text-muted">.automata</span> e arquivos <span className="font-mono text-muted">.jff</span> do JFLAP · <Kbd>{accelLabel(accel("O"))}</Kbd>
           </span>
         </div>
 
@@ -189,13 +190,13 @@ export function Home() {
             ["T", "Criar transição"],
             ["D", "Apagar"],
             ["Del", "Excluir seleção"],
-            ["⌘Z", "Desfazer"],
-            ["⇧⌘Z", "Refazer"],
+            [accelLabel(accel("Z")), "Desfazer"],
+            [accelLabel(accel("Z", true)), "Refazer"],
             ["Espaço + arrastar", "Mover a vista"],
-            ["⌘ + rolar", "Zoom"],
+            [`${modKey()} + rolar`, "Zoom"],
             ["Duplo clique", "Renomear / editar"],
             ["Clique direito", "Inicial, final, rótulo…"],
-            ["⇧⌘L", "Alternar tema"],
+            [accelLabel(accel("L", true)), "Alternar tema"],
           ].map(([k, v]) => (
             <div key={k} className="flex items-center gap-2">
               <Kbd>{k}</Kbd>
