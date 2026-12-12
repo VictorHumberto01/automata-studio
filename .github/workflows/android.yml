@@ -1,5 +1,6 @@
-# The Android (tablet) app, built and tried on a tablet emulator. Runs for the "android" branch only (and by hand): the desktop
-# releases come from release.yml. The APK is left as an artifact of the run.
+# The Android (tablet) app, built and tried on a tablet emulator. Runs for the "android" branch only (and by hand):
+# the desktop releases come from release.yml. Once tried, the APK is published as a release of its own, tagged
+# android-v<version>; it is never marked as the latest release, because the desktop apps look there for updates.
 #
 # Signing: with the secrets ANDROID_KEYSTORE (the keystore, in base64) and ANDROID_KEYSTORE_PASSWORD, every APK has the
 # same signature and installs over the one before. Without them a throwaway key is made for each run, so to install a
@@ -27,6 +28,8 @@ jobs:
     name: APK
     needs: test
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.tools.outputs.version }}
     timeout-minutes: 60
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: 1
@@ -51,10 +54,13 @@ jobs:
         with:
           workspaces: src-tauri
       - name: Tools
+        id: tools
         run: |
           sdkmanager --install "ndk;27.2.12479018" > /dev/null
           echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
-          echo "VERSION=$(jq -r '.version | split(".")[:2] | join(".")' package.json).${{ github.run_number }}" >> "$GITHUB_ENV"
+          VERSION="$(jq -r '.version | split(".")[:2] | join(".")' package.json).${{ github.run_number }}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
       - run: npm ci
       - run: npm version "$VERSION" --no-git-tag-version --allow-same-version
       # The Android project is generated each time, from tauri.conf.json, with the app's icon
@@ -118,3 +124,23 @@ jobs:
             dist/screen.png
             dist/logcat.txt
           if-no-files-found: warn
+
+  release:
+    needs: apk
+    if: github.ref == 'refs/heads/android'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: Android
+          path: dist
+      - run: |
+          gh release create "android-v$VERSION" dist/*.apk --target "$GITHUB_SHA" --latest=false \
+            --title "Automata Studio $VERSION para Android" \
+            --notes "App para tablets Android. Para instalar, abra o APK no tablet (permitindo apps de fontes desconhecidas) ou use adb install. As versões novas instalam por cima desta."
+        env:
+          VERSION: ${{ needs.apk.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
