@@ -13,7 +13,8 @@ import { exportJff, exportSvg, openFile, saveFile } from "@/lib/platform";
 import { Doc, useActiveDoc, useStore } from "@/lib/store";
 import { ACCENTS, canvasStyle, isLightOnly } from "@/lib/theme";
 import { Automaton, EPSILON } from "@/lib/types";
-import { LanguagePanel } from "./LanguagePanel";
+import { openLanguage } from "./LanguagePanel";
+import { canUpdate, findUpdate } from "@/lib/updates";
 import { askConfirm, closeModal, showModal } from "./Modal";
 import { ImageFormat, saveImage } from "./jflap/image";
 import { Button, cx } from "./ui";
@@ -144,7 +145,7 @@ export function useAppMenus(): Menu[] {
 
   const file: MenuItem[] = [
     { label: "Novo…", accel: accel("N"), act: () => s.setActive(null) },
-    { label: "Novo a partir da linguagem…", act: () => showModal("Escreva a linguagem", <LanguagePanel autoFocus onDone={closeModal} />) },
+    { label: "Novo a partir da linguagem…", act: openLanguage },
     { label: "Abrir…", accel: accel("O"), act: openFile },
     "-",
     { label: "Salvar", accel: accel("S"), off: none, act: () => saveFile() },
@@ -278,6 +279,18 @@ export function useAppMenus(): Menu[] {
   const help: MenuItem[] = [
     { label: "Atalhos", act: () => showModal("Atalhos", SHORTCUTS) },
     { label: "Sobre o Automata Studio", act: () => showModal("Automata Studio", ABOUT) },
+    ...(canUpdate()
+      ? [
+          {
+            label: "Procurar atualizações…",
+            act: () =>
+              findUpdate(true).then(
+                (v) => (v ? window.dispatchEvent(new CustomEvent("update-found", { detail: v })) : s.showToast("Você já tem a versão mais recente", "ok")),
+                (e: Error) => s.showToast(`Não consegui procurar atualizações: ${e.message}`, "error")
+              ),
+          },
+        ]
+      : []),
   ];
   return [
     { label: "Arquivo", items: file },

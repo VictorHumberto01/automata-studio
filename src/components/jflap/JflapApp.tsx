@@ -7,6 +7,7 @@ import * as J from "@/lib/jflap";
 import { analyze } from "@/lib/analyze";
 import { Menu, MenuItem, accel, useMenus } from "@/lib/menu";
 import { electron, saveFile } from "@/lib/platform";
+import { findUpdate, installUpdate } from "@/lib/updates";
 import { Doc, Production, packDocs, useActiveDoc, useStore } from "@/lib/store";
 import { Automaton, MachineType, Transition, emptyAutomaton, nextStateName, normEps, uid } from "@/lib/types";
 import { Draft, EditorPane, Ops, Tool } from "./Editor";
@@ -40,6 +41,15 @@ export function JflapApp() {
       }),
     []
   );
+
+  useEffect(() => {
+    const t = setTimeout(async () => {
+      const v = await findUpdate();
+      if (v && (await jOption(`Automata Studio ${v} is available.`, "Update", ["Update and Restart", "Later"])) === "Update and Restart")
+        installUpdate().catch((e) => jAlert(String(e), "Update", "error"));
+    }, 4000);
+    return () => clearTimeout(t);
+  }, []);
 
   const real = !!electron()?.windowControl;
   return (

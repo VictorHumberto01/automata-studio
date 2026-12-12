@@ -130,11 +130,14 @@ fn create_window(app: &AppHandle, jflap: bool, docs: Vec<Value>) -> tauri::Resul
     };
     let b = if !jflap {
         let b = b.inner_size(1440.0, 900.0).min_inner_size(960.0, 600.0);
+        // On macOS the system's buttons sit over the app's bar; elsewhere the app draws them
         #[cfg(target_os = "macos")]
         let b = b
             .title_bar_style(tauri::TitleBarStyle::Overlay)
             .hidden_title(true)
             .traffic_light_position(tauri::LogicalPosition::new(14.0, 22.0));
+        #[cfg(not(target_os = "macos"))]
+        let b = b.decorations(false);
         b
     } else {
         // Square windows whose frame the page draws; a small one to start, one per document
@@ -511,6 +514,43 @@ mod mac {
     }
 }
 
+/// New versions, from the releases on GitHub (see release.yml for what they publish)
+mod update {
+    use super::*;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use tauri_plugin_updater::{Update, UpdaterExt};
+
+    static ASKED: AtomicBool = AtomicBool::new(false);
+
+    #[derive(Default)]
+    pub struct Pending(Mutex<Option<Update>>);
+
+    /// The version there is to update to. Unless `again`, only the first call of the run asks.
+    #[tauri::command]
+    pub async fn update_check(app: AppHandle, again: bool) -> Result<Option<String>, String> {
+        let test = std::env::var("AUTOMATA_UPDATE_URL").ok();
+        if smoke::on() || (cfg!(debug_assertions) && test.is_none()) || (!again && ASKED.swap(true, Ordering::SeqCst)) {
+            return Ok(None);
+        }
+        let mut b = app.updater_builder();
+        if let Some(url) = test {
+            b = b.endpoints(vec![url.parse().map_err(text)?]).map_err(text)?;
+        }
+        let found = b.build().map_err(text)?.check().await.map_err(text)?;
+        let version = found.as_ref().map(|u| u.version.clone());
+        *app.state::<Pending>().0.lock().unwrap_or_else(|e| e.into_inner()) = found;
+        Ok(version)
+    }
+
+    #[tauri::command]
+    pub async fn update_install(app: AppHandle) -> Result<(), String> {
+        let found = app.state::<Pending>().0.lock().unwrap_or_else(|e| e.into_inner()).take();
+        let update = found.ok_or("no update was found first")?;
+        update.download_and_install(|_, _| {}, || {}).await.map_err(text)?;
+        app.restart()
+    }
+}
+
 /// The packaged app testing itself, see smoke.js
 mod smoke {
     use super::*;
@@ -609,6 +649,8 @@ mod tests {
 fn main() {
     let app = tauri::Builder::default()
         .manage(State::default())
+        .manage(update::Pending::default())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             session_take,
             session_put,
@@ -623,7 +665,9 @@ fn main() {
             menus_set,
             smoke::smoke_file,
             smoke::smoke_size,
-            smoke::smoke_done
+            smoke::smoke_done,
+            update::update_check,
+            update::update_install
         ])
         .on_window_event(on_window_event)
         .on_menu_event(|app, event| {

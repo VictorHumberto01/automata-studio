@@ -11,6 +11,7 @@ import { Home } from "@/components/Home";
 import { DocView } from "@/components/DocView";
 import { useAppMenus } from "@/components/AppMenus";
 import { ModalHost, modalOpen } from "@/components/Modal";
+import { UpdateNotice } from "@/components/UpdateNotice";
 import { JflapApp } from "@/components/jflap/JflapApp";
 import { cx } from "@/components/ui";
 import { DEFAULT_ACCENT, JFLAP_KEY, ThemeMode } from "@/lib/theme";
@@ -75,6 +76,7 @@ function ModernApp() {
       <TopBar menus={menus} />
       {doc ? <DocView key={doc.id} doc={doc} /> : <Home />}
       <ModalHost />
+      <UpdateNotice />
       {toast && (
         <div className="pointer-events-none fixed bottom-5 left-1/2 z-50 -translate-x-1/2">
           <div

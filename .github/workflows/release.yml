@@ -64,16 +64,28 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev patchelf xdg-utils libfuse2 xvfb
       - run: npm ci
       - run: npm version "$VERSION" --no-git-tag-version --allow-same-version
-      - run: npx tauri build ${{ matrix.args }}
+      # Signed, so that installed apps can trust what they download as an update (see "latest.json" below)
+      - run: npx tauri build ${{ matrix.args }} --config '{"bundle":{"createUpdaterArtifacts":true}}'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
 
       - name: Collect
         run: |
           # Only the app's own: the tools that package it leave files like these around too
-          FOUND=$(find src-tauri/target -path '*/release/bundle/*' -name 'Automata Studio_*' \( -name '*-setup.exe' -o -name '*.AppImage' -o -name '*.dmg' \))
-          echo "$FOUND"
-          [ "$(echo "$FOUND" | grep -c .)" = 1 ]
+          one() {
+            FOUND=$(find src-tauri/target -path '*/release/bundle/*' -name "$1")
+            echo "$FOUND"
+            [ "$(echo "$FOUND" | grep -c .)" = 1 ]
+            cp "$FOUND" "dist/Automata-Studio-$VERSION-${{ matrix.system }}$2"
+          }
           mkdir dist
-          cp "$FOUND" "dist/Automata-Studio-$VERSION-${{ matrix.system }}.${FOUND##*.}"
+          case "${{ matrix.system }}" in
+            Windows) one 'Automata Studio_*-setup.exe' .exe; one 'Automata Studio_*-setup.exe.sig' .exe.sig ;;
+            Linux) one 'Automata Studio_*.AppImage' .AppImage; one 'Automata Studio_*.AppImage.sig' .AppImage.sig ;;
+            # The disk image to install, and the bare app to update to
+            macOS) one 'Automata Studio_*.dmg' .dmg; one 'Automata Studio.app.tar.gz' .app.tar.gz; one 'Automata Studio.app.tar.gz.sig' .app.tar.gz.sig ;;
+          esac
 
       # What people will download, installed and started: see src-tauri/src/smoke.js
       - name: Try it (Windows)
@@ -113,6 +125,18 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      # What installed apps read to find out about the new version
+      - name: latest.json
+        run: |
+          url="https://github.com/$GH_REPO/releases/download/v$VERSION/Automata-Studio-$VERSION"
+          entry() { jq -n --arg s "$(cat "dist/Automata-Studio-$VERSION-$1.sig")" --arg u "$url-$1" '{signature: $s, url: $u}'; }
+          jq -n --arg v "$VERSION" --arg d "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg n "https://github.com/$GH_REPO/releases/tag/v$VERSION" \
+            --argjson w "$(entry Windows.exe)" --argjson l "$(entry Linux.AppImage)" --argjson m "$(entry macOS.app.tar.gz)" \
+            '{version: $v, notes: $n, pub_date: $d, platforms: {"windows-x86_64": $w, "linux-x86_64": $l, "darwin-aarch64": $m, "darwin-x86_64": $m}}' > dist/latest.json
+          cat dist/latest.json
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          GH_REPO: ${{ github.repository }}
       - run: gh release create "v$VERSION" dist/* --target "$GITHUB_SHA" --title "Automata Studio $VERSION" --generate-notes
         env:
           VERSION: ${{ needs.version.outputs.version }}

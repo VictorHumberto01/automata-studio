@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight, FolderOpen, Layers, Regex, Workflow, Cpu, X } from "lucide-react";
+import { ArrowRight, FolderOpen, Layers, Regex, Workflow, Cpu, Wand2, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { EXAMPLES } from "@/lib/examples";
 import { openFile } from "@/lib/platform";
 import { MachineType, TYPE_SHORT } from "@/lib/types";
 import { RegexToFa } from "./ConvertPanel";
-import { LanguagePanel } from "./LanguagePanel";
+import { openLanguage } from "./LanguagePanel";
 import { ChomskyDiagram, LevelId, MiniVenn, levelName } from "./ChomskyDiagram";
 import { Badge, Button, Kbd } from "./ui";
 
@@ -75,13 +75,8 @@ export function Home() {
           </div>
         </div>
 
-        <h2 className="mb-3 mt-12 text-[11px] font-semibold uppercase tracking-wider text-faint">Escreva a linguagem</h2>
-        <div className="rounded-2xl border border-border bg-panel p-4">
-          <LanguagePanel />
-        </div>
-
-        <h2 className="mb-3 mt-8 text-[11px] font-semibold uppercase tracking-wider text-faint">Novo</h2>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
+        <h2 className="mb-3 mt-12 text-[11px] font-semibold uppercase tracking-wider text-faint">Novo</h2>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           {KINDS.map((k) => (
             <button
               key={k.type}
@@ -105,6 +100,28 @@ export function Home() {
               </div>
             </button>
           ))}
+          <button
+            onClick={openLanguage}
+            onMouseEnter={() => setHl("re")}
+            onMouseLeave={() => setHl(null)}
+            className="group flex flex-col rounded-2xl border border-border bg-panel p-5 text-left transition-all hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-pop"
+          >
+            <div className="mb-4 flex items-start justify-between">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-accent-soft text-accent">
+                <Wand2 size={20} />
+              </span>
+            </div>
+            <div className="text-[15px] font-semibold text-text">A partir da linguagem</div>
+            <div className="mt-1 flex-1 text-[12px] leading-relaxed text-muted">
+              Escreva <span className="font-mono">{"{aⁿbⁿ | n ≥ 0}"}</span> ou “termina com ab” e o app gera o autômato.
+            </div>
+            <div className="mt-3 flex items-center gap-1">
+              <Badge>AFD</Badge>
+              <Badge>AP</Badge>
+              <Badge>MT</Badge>
+              <ArrowRight size={14} className="ml-auto text-faint transition-all group-hover:translate-x-0.5 group-hover:text-accent" />
+            </div>
+          </button>
           <button
             onClick={() => setRegexOpen(true)}
             onMouseEnter={() => setHl("reg")}

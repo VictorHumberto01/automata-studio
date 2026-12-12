@@ -5,6 +5,7 @@ import { Check, Wand2, X } from "lucide-react";
 import { Language, LanguageError, understand } from "@/lib/language";
 import { useStore } from "@/lib/store";
 import { BLANK, EPSILON, TYPE_LABEL } from "@/lib/types";
+import { closeModal, showModal } from "./Modal";
 import { Badge, Button, cx } from "./ui";
 
 const EXAMPLES = ["{aⁿbⁿ | n ≥ 0}", "termina com ab e tem número par de a's", "{wwᴿ | w ∈ {a,b}*}", "{w ∈ {a,b}* | #a(w) = #b(w)}", "{aⁿbⁿcⁿ | n ≥ 1}"];
@@ -20,6 +21,9 @@ function read(src: string): Reading {
     return { error: e instanceof LanguageError ? e.message : "Não consegui gerar o autômato dessa linguagem." };
   }
 }
+
+/** "A partir da linguagem": in a window over the rest */
+export const openLanguage = () => showModal("Novo a partir da linguagem", <LanguagePanel autoFocus onDone={closeModal} />);
 
 /** Write a language, see how it was understood, and get an automaton for it */
 export function LanguagePanel({ autoFocus = false, onDone }: { autoFocus?: boolean; onDone?: () => void }) {

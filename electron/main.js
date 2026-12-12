@@ -64,7 +64,8 @@ const MODERN_WINDOW = {
   height: 900,
   minWidth: 960,
   minHeight: 600,
-  titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
+  // On macOS the system's buttons sit over the app's bar; elsewhere the app draws them (WindowControls)
+  ...(process.platform === "darwin" ? { titleBarStyle: "hiddenInset" } : { frame: false }),
   trafficLightPosition: { x: 14, y: 14 },
 };
 // JFLAP mode: square windows whose frame the page draws; a small one to start, one per document

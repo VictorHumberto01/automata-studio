@@ -10,6 +10,7 @@ import { Hamburger } from "./AppMenus";
 import { Logo } from "./Home";
 import { askConfirm } from "./Modal";
 import { ThemeMenu } from "./ThemeMenu";
+import { WindowControls } from "./WindowControls";
 import { cx } from "./ui";
 
 export function TopBar({ menus }: { menus: Menu[] }) {
@@ -139,6 +140,7 @@ export function TopBar({ menus }: { menus: Menu[] }) {
         </div>
         <div className="mx-1 h-5 w-px bg-border" />
         <ThemeMenu />
+        <WindowControls />
       </div>
     </header>
   );

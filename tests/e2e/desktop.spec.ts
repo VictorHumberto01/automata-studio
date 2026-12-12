@@ -145,3 +145,77 @@ test.describe("JFLAP windows", () => {
     await expect(app.states()).toHaveCount(3);
   });
 });
+
+test.describe("the window's own bar", () => {
+  for (const platform of ["win32", "linux"])
+    test(`on ${platform}, the app draws the window's buttons`, async ({ app, page }) => {
+      await fakeDesktop(page, { platform });
+      await app.start();
+      for (const name of ["Minimizar", "Maximizar", "Fechar"]) await page.getByRole("button", { name, exact: true }).click();
+      expect((await app.desktop()).controls).toEqual(["minimize", "maximize", "close"]);
+    });
+
+  test("on macOS, the system does", async ({ app, page }) => {
+    await fakeDesktop(page, { platform: "darwin" });
+    await app.start();
+    await expect(page.getByRole("button", { name: "Minimizar" })).toHaveCount(0);
+  });
+
+  test("in a browser, there is no window to control", async ({ app, page }) => {
+    await app.start();
+    await expect(page.getByRole("button", { name: "Minimizar" })).toHaveCount(0);
+  });
+});
+
+test.describe("updates", () => {
+  /** Pretends to be the Tauri app, with a new version out */
+  const fakeTauri = (page: import("@playwright/test").Page, found: string | null) =>
+    page.addInitScript((v) => {
+      const calls: string[] = [];
+      Object.assign(window, {
+        __calls: calls,
+        __TAURI_INTERNALS__: {
+          metadata: { currentWindow: { label: "w1" }, currentWebview: { label: "w1" } },
+          transformCallback: () => Math.random(),
+          invoke: async (cmd: string) => {
+            calls.push(cmd);
+            return ({ session_take: { jflap: false, docs: [] }, theme_set: false, update_check: v } as Record<string, unknown>)[cmd] ?? null;
+          },
+        },
+      });
+    }, found);
+  const calls = (page: import("@playwright/test").Page) => page.evaluate(() => (window as unknown as { __calls: string[] }).__calls);
+
+  test("a new version is offered, and installed when asked", async ({ app, page }) => {
+    await page.clock.install();
+    await fakeTauri(page, "9.9.9");
+    await app.start();
+    await page.clock.runFor(5000);
+    const notice = page.getByRole("status").filter({ hasText: "Versão 9.9.9 disponível" });
+    await expect(notice).toBeVisible();
+    await notice.getByRole("button", { name: "Atualizar e reiniciar" }).click();
+    await expect.poll(() => calls(page)).toContain("update_install");
+  });
+
+  test("what isn't saved is asked about first", async ({ app, page }) => {
+    await page.clock.install();
+    await fakeTauri(page, "9.9.9");
+    await app.start();
+    await app.example("Autômato Finito");
+    await app.draw(150);
+    await page.clock.runFor(5000);
+    await page.getByRole("button", { name: "Atualizar e reiniciar" }).click();
+    await expect(page.getByRole("dialog")).toContainText("não salvo");
+    await page.getByRole("dialog").getByRole("button", { name: "Cancelar" }).click();
+    expect(await calls(page)).not.toContain("update_install");
+  });
+
+  test("nothing is said when there is nothing new", async ({ app, page }) => {
+    await page.clock.install();
+    await fakeTauri(page, null);
+    await app.start();
+    await page.clock.runFor(5000);
+    expect(await calls(page)).toContain("update_check");
+    await expect(page.getByText("disponível")).toHaveCount(0);
+  });
+});

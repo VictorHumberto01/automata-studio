@@ -34,5 +34,16 @@
     "macOS": {
       "signingIdentity": "-"
     }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDkyQjRDQjQ4MUZGNDUzQTIKUldTaVUvUWZTTXUwa21uWGZkc3lYNWp5ck1XelFpVFMzWnVXUGRSNHZNWjVlMFQ3WUNpcmpVVXMK",
+      "endpoints": [
+        "https://github.com/VictorHumberto01/automata-studio/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }
