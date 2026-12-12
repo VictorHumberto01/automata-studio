@@ -97,6 +97,7 @@ export function useAppMenus(): Menu[] {
   const accent = useStore((s) => s.accent);
   const showNondet = useStore((s) => s.showNondet);
   const showLambda = useStore((s) => s.showLambda);
+  const panelOpen = useStore((s) => s.panelOpen);
   const s = useStore.getState();
   const a = doc?.automaton;
   const none = !doc;
@@ -197,6 +198,7 @@ export function useAppMenus(): Menu[] {
   const view: MenuItem[] = [
     { label: "Ajustar à tela", accel: accel("0"), off: none, act: s.requestFit },
     { label: "Organizar automaticamente", off: none, act: move((x) => layeredLayout(x)) },
+    { label: "Painel lateral", checked: panelOpen, off: none, act: () => s.patchUi({ panelOpen: !panelOpen }) },
     "-",
     { label: "Salvar layout atual", off: none, act: () => layouts.set(doc!.id, new Map(a!.states.map((q) => [q.id, { x: q.x, y: q.y }]))) },
     {

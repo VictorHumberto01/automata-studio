@@ -19,6 +19,7 @@ import { SimulatePanel } from "./SimulatePanel";
 import { BatchPanel } from "./BatchPanel";
 import { ConvertPanel } from "./ConvertPanel";
 import { InfoPanel } from "./InfoPanel";
+import { SidePanel } from "./SidePanel";
 import { IconButton, cx } from "./ui";
 
 const TOOLS: { id: Tool; label: string; key: string; icon: React.ReactNode; hint: string }[] = [
@@ -45,7 +46,7 @@ export function DocView({ doc }: { doc: Doc }) {
   const hint = TOOLS.find((t) => t.id === tool)!.hint;
 
   return (
-    <div className="flex min-h-0 flex-1">
+    <div className="relative flex min-h-0 flex-1">
       {/* Toolbar */}
       <div className="flex w-14 shrink-0 flex-col items-center gap-1 border-r border-border bg-panel py-3">
         {TOOLS.map((t) => (
@@ -87,10 +88,9 @@ export function DocView({ doc }: { doc: Doc }) {
         </div>
       </div>
 
-      {/* Side panel */}
-      <aside className="flex w-[360px] shrink-0 flex-col border-l border-border bg-panel">
-        <div className="flex gap-1 border-b border-border p-2">
-          {tabs.map((t) => (
+      <SidePanel
+        title={tabs.find((t) => t.id === activeTab)!.label}
+        tabs={tabs.map((t) => (
             <button
               key={t.id}
               onClick={() => patchUi({ panel: t.id })}
@@ -102,14 +102,12 @@ export function DocView({ doc }: { doc: Doc }) {
               {t.label}
             </button>
           ))}
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          {activeTab === "sim" && <SimulatePanel doc={doc} />}
-          {activeTab === "batch" && <BatchPanel doc={doc} />}
-          {activeTab === "convert" && <ConvertPanel doc={doc} />}
-          {activeTab === "info" && <InfoPanel doc={doc} />}
-        </div>
-      </aside>
+      >
+        {activeTab === "sim" && <SimulatePanel doc={doc} />}
+        {activeTab === "batch" && <BatchPanel doc={doc} />}
+        {activeTab === "convert" && <ConvertPanel doc={doc} />}
+        {activeTab === "info" && <InfoPanel doc={doc} />}
+      </SidePanel>
     </div>
   );
 }

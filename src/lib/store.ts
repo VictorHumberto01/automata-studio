@@ -42,6 +42,8 @@ interface Store {
   jflapMode: boolean;
   /** Which side panel is open, and what the canvas highlights */
   panel: Panel;
+  /** Whether that panel is showing */
+  panelOpen: boolean;
   showNondet: boolean;
   showLambda: boolean;
   toast: { id: number; text: string; kind: "info" | "error" | "ok" } | null;
@@ -59,7 +61,7 @@ interface Store {
   undo: () => void;
   redo: () => void;
   patchDoc: (id: string, patch: Partial<Doc>) => void;
-  patchUi: (patch: Partial<Pick<Store, "panel" | "showNondet" | "showLambda">>) => void;
+  patchUi: (patch: Partial<Pick<Store, "panel" | "panelOpen" | "showNondet" | "showLambda">>) => void;
   setSim: (sim: SimState | null) => void;
   requestFit: () => void;
   setThemeMode: (m: ThemeMode) => void;
@@ -87,6 +89,7 @@ export const useStore = create<Store>((set, get) => ({
   accent: DEFAULT_ACCENT,
   jflapMode: false,
   panel: "sim",
+  panelOpen: true,
   showNondet: false,
   showLambda: false,
   toast: null,
@@ -172,7 +175,8 @@ export const useStore = create<Store>((set, get) => ({
 
   patchDoc: (id, patch) => set((s) => ({ docs: s.docs.map((d) => (d.id === id ? { ...d, ...patch } : d)) })),
 
-  patchUi: (patch) => set(patch),
+  // Asking for one of the panels shows it
+  patchUi: (patch) => set(patch.panel ? { panelOpen: true, ...patch } : patch),
 
   setSim: (sim) => set((s) => updateActive(s, () => ({ sim }))),
 
