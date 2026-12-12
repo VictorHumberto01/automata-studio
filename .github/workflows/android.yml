@@ -61,6 +61,14 @@ jobs:
           VERSION="$(jq -r '.version | split(".")[:2] | join(".")' package.json).${{ github.run_number }}"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      # What Gradle downloads, kept between runs: fewer trips to Maven Central, which turns away too many
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('package-lock.json', 'src-tauri/Cargo.lock') }}
+          restore-keys: gradle-
       - run: npm ci
       - run: npm version "$VERSION" --no-git-tag-version --allow-same-version
       # The Android project is generated each time, from tauri.conf.json, with the app's icon
@@ -74,7 +82,15 @@ jobs:
           [ "$(echo "$ACTIVITY" | grep -c .)" = 1 ]
           cp .github/android/MainActivity.kt "$ACTIVITY"
       # Phones (64 and 32 bits) and emulators
-      - run: npx tauri android build --apk --target aarch64 armv7 x86_64
+      - name: Build
+        run: |
+          # Downloads can fail for a while (Maven Central answers 429): try again, waiting longer each time
+          for wait in 0 60 180; do
+            sleep $wait
+            npx tauri android build --apk --target aarch64 armv7 x86_64 && exit 0
+            echo "::warning::The build failed; trying again"
+          done
+          exit 1
 
       - name: Sign
         env:
