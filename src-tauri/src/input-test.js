@@ -1,6 +1,7 @@
 // Runs in the app on Android when it is opened with the "input" test (see .github/android-smoke.sh), which then
 // sends real mouse and keyboard events through adb. It opens an automaton, waits for F12, checks what those events
-// did, and covers the screen in green (all good) or red, with the reasons.
+// did, and covers the screen in green (all good) or red, with the reasons. F11 before F12 says the device can't send a
+// mouse wheel, so that check is reported as not done rather than failed.
 (async () => {
   const seen = { mouse: 0, touch: 0, keys: [], wheel: 0 };
   addEventListener("pointerdown", (e) => (e.pointerType === "mouse" ? seen.mouse++ : seen.touch++), true);
@@ -49,9 +50,11 @@
       ["dragging with T makes a transition, typed in with the keyboard", labels().join() === "a", JSON.stringify(labels())],
       ["Ctrl+Z undoes it and Ctrl+Shift+Z brings it back", counts.join().includes("1,0,1"), counts.join()],
       ["dragging with V moves a state", s.length === 3 && centre(s[2]) - centre(s[0]) > 60, s.length === 3 ? `${Math.round(centre(s[2]) - centre(s[0]))}px lower` : "-"],
-      ["the wheel moves the view", seen.wheel > 0 && world() !== view, `${seen.wheel} wheel events`],
+      seen.keys.includes("F11")
+        ? ["the wheel moves the view", null, "not tested: this device can't send a mouse wheel"]
+        : ["the wheel moves the view", seen.wheel > 0 && world() !== view, `${seen.wheel} wheel events`],
     ];
-    show(checks.every((c) => c[1]), checks.map(([what, ok, info]) => `${ok ? "✓" : "✗"} ${what} (${info})`));
+    show(checks.every((c) => c[1] !== false), checks.map(([what, ok, info]) => `${ok === null ? "–" : ok ? "✓" : "✗"} ${what} (${info})`));
   } catch (e) {
     show(false, [String(e?.message ?? e)]);
   }

@@ -45,7 +45,13 @@ keys KEYCODE_CTRL_LEFT KEYCODE_Z
 keys KEYCODE_CTRL_LEFT KEYCODE_SHIFT_LEFT KEYCODE_Z
 key KEYCODE_V
 drag 1500 800 1500 1100
-adb shell input mouse scroll 1000 1000 --axis VSCROLL,-3 || adb shell input mouse scroll 1000 1000 --axis VSCROLL -3
+# Not every Android has "input scroll": then the app is told (F11) that the wheel can't be tried here
+if adb shell input 2>&1 | grep -q "scroll"; then
+  adb shell input mouse scroll 1000 1000 --axis VSCROLL,-3
+else
+  echo "::warning::This emulator can't send a mouse wheel: that check is skipped"
+  key KEYCODE_F11
+fi
 sleep 1
 key KEYCODE_F12
 sleep 3
