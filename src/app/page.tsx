@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { CheckCircle2, AlertCircle, Info } from "lucide-react";
-import { adoptDocs, useActiveDoc, useStore } from "@/lib/store";
+import { adoptDocs, useActiveDoc, useActiveReduction, useStore } from "@/lib/store";
 import { useMenus } from "@/lib/menu";
 import "@/lib/tauri"; // before anything asks for electron()
 import { electron } from "@/lib/platform";
 import { TopBar } from "@/components/TopBar";
 import { Home } from "@/components/Home";
 import { DocView } from "@/components/DocView";
+import { ReductionView } from "@/components/ReductionView";
 import { useAppMenus } from "@/components/AppMenus";
 import { ModalHost, modalOpen } from "@/components/Modal";
 import { UpdateNotice } from "@/components/UpdateNotice";
@@ -67,6 +68,7 @@ export default function Page() {
 
 function ModernApp() {
   const doc = useActiveDoc();
+  const reduction = useActiveReduction();
   const toast = useStore((s) => s.toast);
   const menus = useAppMenus();
   useMenus(menus, modalOpen);
@@ -74,7 +76,7 @@ function ModernApp() {
   return (
     <div className="flex h-screen flex-col">
       <TopBar menus={menus} />
-      {doc ? <DocView key={doc.id} doc={doc} /> : <Home />}
+      {doc ? <DocView key={doc.id} doc={doc} /> : reduction ? <ReductionView key={reduction.id} doc={reduction} /> : <Home />}
       <ModalHost />
       <UpdateNotice />
       {toast && (

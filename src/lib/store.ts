@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import { Automaton, MachineType, TYPE_LABEL, emptyAutomaton, uid } from "./types";
+import { Pair, PcpMode } from "./pcp";
 import { SimState } from "./simulate";
 import { ACCENTS, ACCENT_KEY, DEFAULT_ACCENT, JFLAP_KEY, MODE_KEY, Resolved, ThemeMode, applyToDocument, findAccent, isLightOnly, resolveTheme, systemPrefersDark } from "./theme";
 
@@ -28,10 +29,20 @@ export interface Production {
   r: string;
 }
 
+export interface ReductionDoc {
+  id: string;
+  title: string;
+  mode: PcpMode;
+  pairs: Pair[];
+  derived?: boolean;
+}
+
 export type Panel = "sim" | "batch" | "convert" | "info";
 
 interface Store {
   docs: Doc[];
+  reductions: ReductionDoc[];
+  tabOrder: string[];
   activeId: string | null;
   /** User preference */
   themeMode: ThemeMode;
@@ -51,6 +62,9 @@ interface Store {
   openDoc: (a: Automaton, title?: string, extra?: Partial<Doc>) => string;
   newDoc: (type: MachineType) => string;
   closeDoc: (id: string) => void;
+  openReduction: (init?: Partial<Omit<ReductionDoc, "id">>) => string;
+  patchReduction: (id: string, patch: Partial<Omit<ReductionDoc, "id">>) => void;
+  closeReduction: (id: string) => void;
   setActive: (id: string | null) => void;
   /** Mutate with an undo snapshot */
   apply: (fn: (a: Automaton) => Automaton) => void;
@@ -81,8 +95,35 @@ function updateActive(s: Store, fn: (d: Doc) => Partial<Doc>): Partial<Store> {
   return { docs: s.docs.map((d) => (d.id === s.activeId ? { ...d, ...fn(d) } : d)) };
 }
 
+export function orderedTabIds(docs: Doc[], reductions: ReductionDoc[], tabOrder: string[]): string[] {
+  const present = new Set<string>([...docs.map((d) => d.id), ...reductions.map((r) => r.id)]);
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const id of tabOrder) {
+    if (present.has(id) && !seen.has(id)) {
+      seen.add(id);
+      out.push(id);
+    }
+  }
+  for (const d of docs) {
+    if (!seen.has(d.id)) {
+      seen.add(d.id);
+      out.push(d.id);
+    }
+  }
+  for (const r of reductions) {
+    if (!seen.has(r.id)) {
+      seen.add(r.id);
+      out.push(r.id);
+    }
+  }
+  return out;
+}
+
 export const useStore = create<Store>((set, get) => ({
   docs: [],
+  reductions: [],
+  tabOrder: [],
   activeId: null,
   themeMode: "system",
   resolvedTheme: "dark",
@@ -108,7 +149,10 @@ export const useStore = create<Store>((set, get) => ({
       fitNonce: 1,
       ...extra,
     };
-    set((s) => ({ docs: [...s.docs, doc], activeId: id }));
+    set((s) => {
+      const order = orderedTabIds(s.docs, s.reductions, s.tabOrder);
+      return { docs: [...s.docs, doc], tabOrder: [...order, id], activeId: id };
+    });
     return id;
   },
 
@@ -116,11 +160,45 @@ export const useStore = create<Store>((set, get) => ({
 
   closeDoc: (id) =>
     set((s) => {
-      const idx = s.docs.findIndex((d) => d.id === id);
+      const order = orderedTabIds(s.docs, s.reductions, s.tabOrder);
+      const idx = order.indexOf(id);
       const docs = s.docs.filter((d) => d.id !== id);
+      const nextOrder = order.filter((x) => x !== id);
       let activeId = s.activeId;
-      if (activeId === id) activeId = docs[Math.min(idx, docs.length - 1)]?.id ?? null;
-      return { docs, activeId };
+      if (activeId === id) activeId = nextOrder[Math.min(idx, nextOrder.length - 1)] ?? null;
+      return { docs, tabOrder: nextOrder, activeId };
+    }),
+
+  openReduction: (init) => {
+    const id = uid("red");
+    const red: ReductionDoc = {
+      id,
+      title: init?.title ?? "Redução MPCP → PCP",
+      mode: init?.mode ?? "mpcp",
+      pairs: init?.pairs ? init.pairs.map((p) => ({ ...p })) : [{ top: "", bottom: "" }],
+      derived: init?.derived ?? false,
+    };
+    set((s) => {
+      const order = orderedTabIds(s.docs, s.reductions, s.tabOrder);
+      return { reductions: [...s.reductions, red], tabOrder: [...order, id], activeId: id };
+    });
+    return id;
+  },
+
+  patchReduction: (id, patch) =>
+    set((s) => ({
+      reductions: s.reductions.map((r) => (r.id === id ? { ...r, ...patch } : r)),
+    })),
+
+  closeReduction: (id) =>
+    set((s) => {
+      const order = orderedTabIds(s.docs, s.reductions, s.tabOrder);
+      const idx = order.indexOf(id);
+      const reductions = s.reductions.filter((r) => r.id !== id);
+      const nextOrder = order.filter((x) => x !== id);
+      let activeId = s.activeId;
+      if (activeId === id) activeId = nextOrder[Math.min(idx, nextOrder.length - 1)] ?? null;
+      return { reductions, tabOrder: nextOrder, activeId };
     }),
 
   setActive: (id) => set({ activeId: id }),
@@ -283,4 +361,8 @@ async function electronTheme(mode: ThemeMode, accent: string): Promise<boolean |
 
 export function useActiveDoc(): Doc | null {
   return useStore((s) => s.docs.find((d) => d.id === s.activeId) ?? null);
+}
+
+export function useActiveReduction(): ReductionDoc | null {
+  return useStore((s) => s.reductions.find((r) => r.id === s.activeId) ?? null);
 }
