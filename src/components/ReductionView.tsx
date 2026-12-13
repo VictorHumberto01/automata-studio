@@ -57,6 +57,8 @@ const EXAM_QA: { q: string; a: string }[] = [
   },
 ];
 
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
 async function copyText(text: string): Promise<boolean> {
   try {
     if (navigator.clipboard?.writeText) {
@@ -567,7 +569,7 @@ export function ReductionView({ doc }: { doc: ReductionDoc }) {
                   </p>
                 ) : (
                   <p className="mt-1 text-[12px] text-muted">
-                    Transforme os {doc.pairs.length} pares do MPCP em {doc.pairs.length + 2} pares do PCP em 3 etapas.
+                    Transforme {doc.pairs.length === 1 ? "o par" : `os ${doc.pairs.length} pares`} do MPCP em {doc.pairs.length + 2} pares do PCP em 3 etapas.
                   </p>
                 )}
               </div>
@@ -889,9 +891,9 @@ export function ReductionView({ doc }: { doc: ReductionDoc }) {
                       <div className="flex items-center gap-2">
                         <CheckCircle2 size={16} className="text-ok" />
                         <span className="text-[13px] font-semibold text-text">Solução encontrada</span>
-                        <Badge tone="ok">{searchResult.sequence.length} passos</Badge>
+                        <Badge tone="ok">{plural(searchResult.sequence.length, "passo", "passos")}</Badge>
                       </div>
-                      <span className="font-mono text-[11px] text-muted">{searchResult.nodes} nós explorados</span>
+                      <span className="font-mono text-[11px] text-muted">{plural(searchResult.nodes, "nó explorado", "nós explorados")}</span>
                     </div>
 
                     <div className="mt-3 space-y-1.5 text-[13px]">
@@ -939,7 +941,7 @@ export function ReductionView({ doc }: { doc: ReductionDoc }) {
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <Badge tone="bad">Sem solução</Badge>
-                      <span className="font-mono text-[11px] text-muted">{searchResult.nodes} nós explorados</span>
+                      <span className="font-mono text-[11px] text-muted">{plural(searchResult.nodes, "nó explorado", "nós explorados")}</span>
                     </div>
                     <p className="mt-2 text-[13px] text-bad">{NONE_MESSAGE}</p>
                   </div>
@@ -952,7 +954,7 @@ export function ReductionView({ doc }: { doc: ReductionDoc }) {
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <Badge tone="warn">Inconclusivo</Badge>
-                      <span className="font-mono text-[11px] text-muted">{searchResult.nodes} nós explorados</span>
+                      <span className="font-mono text-[11px] text-muted">{plural(searchResult.nodes, "nó explorado", "nós explorados")}</span>
                     </div>
                     <p className="mt-2 text-[13px] leading-relaxed text-text">{INCONCLUSIVE_MESSAGE}</p>
                   </div>
