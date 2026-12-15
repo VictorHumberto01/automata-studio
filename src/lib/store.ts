@@ -4,7 +4,24 @@ import { create } from "zustand";
 import { Automaton, MachineType, TYPE_LABEL, emptyAutomaton, uid } from "./types";
 import { Pair, PcpMode } from "./pcp";
 import { SimState } from "./simulate";
-import { ACCENTS, ACCENT_KEY, DEFAULT_ACCENT, JFLAP_KEY, MODE_KEY, Resolved, ThemeMode, applyToDocument, findAccent, isLightOnly, resolveTheme, systemPrefersDark } from "./theme";
+import {
+  ACCENT_KEY,
+  Accent,
+  CUSTOM_KEY,
+  DEFAULT_ACCENT,
+  JFLAP_KEY,
+  MODE_KEY,
+  Resolved,
+  ThemeMode,
+  applyToDocument,
+  findAccent,
+  fixedMode,
+  hasAccent,
+  readCustomThemes,
+  resolveTheme,
+  setCustomThemes,
+  systemPrefersDark,
+} from "./theme";
 
 export interface Doc {
   id: string;
@@ -49,6 +66,8 @@ interface Store {
   /** What is actually shown */
   resolvedTheme: Resolved;
   accent: string;
+  /** Themes imported from .json files */
+  customThemes: Accent[];
   /** The whole interface imitates JFLAP (only while the JFLAP theme is on) */
   jflapMode: boolean;
   /** Which side panel is open, and what the canvas highlights */
@@ -80,6 +99,11 @@ interface Store {
   requestFit: () => void;
   setThemeMode: (m: ThemeMode) => void;
   setAccent: (id: string) => void;
+  /** Reads the imported themes kept in this browser */
+  loadCustomThemes: () => void;
+  /** Adds (or replaces, by name) an imported theme and switches to it */
+  addCustomTheme: (theme: Accent) => void;
+  removeCustomTheme: (id: string) => void;
   setJflapMode: (on: boolean) => void;
   /** Re-resolve "system" after the OS appearance changed */
   syncSystemTheme: () => void;
@@ -128,6 +152,7 @@ export const useStore = create<Store>((set, get) => ({
   themeMode: "system",
   resolvedTheme: "dark",
   accent: DEFAULT_ACCENT,
+  customThemes: [],
   jflapMode: false,
   panel: "sim",
   panelOpen: true,
@@ -269,12 +294,37 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   setAccent: async (accent) => {
-    if (!ACCENTS.some((a) => a.id === accent)) accent = DEFAULT_ACCENT;
+    if (!hasAccent(accent)) accent = DEFAULT_ACCENT;
     try {
       localStorage.setItem(ACCENT_KEY, accent);
     } catch {}
     set({ accent });
     await applyAppearance();
+  },
+
+  loadCustomThemes: () => {
+    let raw: string | null = null;
+    try {
+      raw = localStorage.getItem(CUSTOM_KEY);
+    } catch {}
+    const customThemes = readCustomThemes(raw);
+    setCustomThemes(customThemes);
+    set({ customThemes });
+  },
+
+  addCustomTheme: (theme) => {
+    const customThemes = [...get().customThemes.filter((a) => a.id !== theme.id), theme];
+    setCustomThemes(customThemes);
+    set({ customThemes });
+    get().setAccent(theme.id);
+  },
+
+  removeCustomTheme: (id) => {
+    const customThemes = get().customThemes.filter((a) => a.id !== id);
+    // Leave the theme before its colours go
+    if (get().accent === id) get().setAccent(DEFAULT_ACCENT);
+    setCustomThemes(customThemes);
+    set({ customThemes });
   },
 
   setJflapMode: (on) => {
@@ -299,7 +349,8 @@ export const useStore = create<Store>((set, get) => ({
 
   toggleTheme: () => {
     const { accent, resolvedTheme, setThemeMode, showToast } = get();
-    if (isLightOnly(accent)) return showToast(`O tema ${findAccent(accent).name} só tem versão clara`);
+    const only = fixedMode(accent);
+    if (only) return showToast(`O tema ${findAccent(accent).name} só tem versão ${only === "dark" ? "escura" : "clara"}`);
     setThemeMode(resolvedTheme === "dark" ? "light" : "dark");
   },
 
@@ -352,7 +403,8 @@ async function electronTheme(mode: ThemeMode, accent: string): Promise<boolean |
     return await api.setTheme({
       mode,
       accent,
-      lightOnly: isLightOnly(accent),
+      lightOnly: fixedMode(accent) === "light",
+      darkOnly: fixedMode(accent) === "dark",
     });
   } catch {
     return null;

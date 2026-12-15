@@ -15,7 +15,7 @@ import { ModalHost, modalOpen } from "@/components/Modal";
 import { UpdateNotice } from "@/components/UpdateNotice";
 import { JflapApp } from "@/components/jflap/JflapApp";
 import { cx } from "@/components/ui";
-import { DEFAULT_ACCENT, JFLAP_KEY, ThemeMode } from "@/lib/theme";
+import { DEFAULT_ACCENT, JFLAP_KEY, ThemeMode, hasAccent } from "@/lib/theme";
 
 export default function Page() {
   const jflapMode = useStore((s) => s.jflapMode);
@@ -25,11 +25,12 @@ export default function Page() {
   useEffect(() => {
     // Adopt what the pre-paint script applied, then sync Electron's native theme and menu
     const root = document.documentElement;
+    useStore.getState().loadCustomThemes();
     const mode = (["system", "light", "dark"].includes(root.dataset.mode ?? "") ? root.dataset.mode : "system") as ThemeMode;
     useStore.setState({
       themeMode: mode,
       resolvedTheme: root.classList.contains("dark") ? "dark" : "light",
-      accent: root.dataset.accent ?? DEFAULT_ACCENT,
+      accent: hasAccent(root.dataset.accent ?? "") ? root.dataset.accent! : DEFAULT_ACCENT,
     });
     useStore.getState().setThemeMode(mode);
 

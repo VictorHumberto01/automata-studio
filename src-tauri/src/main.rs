@@ -33,21 +33,28 @@ struct Settings {
     mode: String,
     accent: String,
     light_only: bool,
+    dark_only: bool,
     jflap: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { mode: "system".into(), accent: "violet".into(), light_only: false, jflap: false }
+        Settings { mode: "system".into(), accent: "violet".into(), light_only: false, dark_only: false, jflap: false }
     }
 }
 
 impl Settings {
-    /// Some themes only exist in light
+    /// Some themes only exist in light (or in dark)
     fn theme(&self) -> Option<Theme> {
-        match (self.light_only, self.mode.as_str()) {
-            (true, _) | (_, "light") => Some(Theme::Light),
-            (_, "dark") => Some(Theme::Dark),
+        if self.light_only {
+            return Some(Theme::Light);
+        }
+        if self.dark_only {
+            return Some(Theme::Dark);
+        }
+        match self.mode.as_str() {
+            "light" => Some(Theme::Light),
+            "dark" => Some(Theme::Dark),
             _ => None,
         }
     }
@@ -291,6 +298,8 @@ struct Appearance {
     mode: String,
     accent: String,
     light_only: bool,
+    #[serde(default)]
+    dark_only: bool,
 }
 
 /// Returns whether the native theme is now dark
@@ -301,6 +310,7 @@ async fn theme_set(app: AppHandle, window: WebviewWindow, opts: Appearance) -> b
         s.settings.mode = opts.mode;
         s.settings.accent = opts.accent;
         s.settings.light_only = opts.light_only;
+        s.settings.dark_only = opts.dark_only;
         s.settings.theme()
     };
     app.set_theme(theme);
@@ -614,10 +624,14 @@ mod tests {
     }
 
     #[test]
-    fn themes_that_are_only_light_ignore_the_mode() {
+    fn themes_with_a_single_variant_ignore_the_mode() {
         for mode in ["system", "light", "dark"] {
             let s = settings(&format!(r#"{{"mode":"{mode}","accent":"jflap","lightOnly":true}}"#));
             assert_eq!(s.theme(), Some(Theme::Light));
+        }
+        for mode in ["system", "light", "dark"] {
+            let s = settings(&format!(r#"{{"mode":"{mode}","accent":"custom-noite","darkOnly":true}}"#));
+            assert_eq!(s.theme(), Some(Theme::Dark));
         }
         assert_eq!(settings(r#"{"mode":"dark"}"#).theme(), Some(Theme::Dark));
         assert_eq!(settings(r#"{"mode":"system"}"#).theme(), None);

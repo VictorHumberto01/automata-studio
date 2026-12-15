@@ -10,13 +10,14 @@ import * as J from "@/lib/jflap";
 import { layeredLayout } from "@/lib/layout";
 import { PCP_EXAMPLES } from "@/lib/pcp";
 import { Menu, MenuItem, accel, accelLabel } from "@/lib/menu";
-import { exportJff, exportSvg, openFile, saveFile } from "@/lib/platform";
+import { exportJff, exportSvg, exportTheme, importTheme, openFile, saveFile } from "@/lib/platform";
 import { Doc, useActiveDoc, useActiveReduction, useStore } from "@/lib/store";
-import { ACCENTS, canvasStyle, isLightOnly } from "@/lib/theme";
+import { allAccents, canvasStyle, findAccent, fixedMode, isCustom } from "@/lib/theme";
 import { Automaton, EPSILON } from "@/lib/types";
 import { openLanguage } from "./LanguagePanel";
 import { canUpdate, findUpdate } from "@/lib/updates";
 import { askConfirm, closeModal, showModal } from "./Modal";
+import { removeTheme } from "./ThemeMenu";
 import { ImageFormat, saveImage } from "./jflap/image";
 import { Button, cx } from "./ui";
 
@@ -97,6 +98,7 @@ export function useAppMenus(): Menu[] {
   const docs = useStore((s) => s.docs);
   const themeMode = useStore((s) => s.themeMode);
   const accent = useStore((s) => s.accent);
+  useStore((s) => s.customThemes); // the theme menu lists them
   const showNondet = useStore((s) => s.showNondet);
   const showLambda = useStore((s) => s.showLambda);
   const panelOpen = useStore((s) => s.panelOpen);
@@ -203,7 +205,7 @@ export function useAppMenus(): Menu[] {
     { label: "Destacar não-determinismo", checked: showNondet, off: none, act: () => s.patchUi({ showNondet: !showNondet }) },
     { label: `Destacar transições ${EPSILON}`, checked: showLambda, off: none, act: () => s.patchUi({ showLambda: !showLambda }) },
   ];
-  const locked = isLightOnly(accent);
+  const locked = !!fixedMode(accent);
   const view: MenuItem[] = [
     { label: "Ajustar à tela", accel: accel("0"), off: none, act: s.requestFit },
     { label: "Organizar automaticamente", off: none, act: move((x) => layeredLayout(x)) },
@@ -263,7 +265,16 @@ export function useAppMenus(): Menu[] {
         { label: "Alternar claro/escuro", accel: accel("L", true), act: s.toggleTheme },
       ],
     },
-    { label: "Tema de cor", sub: ACCENTS.map((x) => ({ label: x.name, checked: x.id === accent, act: () => s.setAccent(x.id) })) },
+    {
+      label: "Tema de cor",
+      sub: [
+        ...allAccents().map((x): MenuItem => ({ label: x.name, checked: x.id === accent, act: () => s.setAccent(x.id) })),
+        "-",
+        { label: "Importar tema (.json)…", act: importTheme },
+        { label: "Exportar tema atual…", act: exportTheme },
+        ...(isCustom(accent) ? [{ label: `Remover tema ${findAccent(accent).name}`, act: () => removeTheme(accent) }] : []),
+      ],
+    },
     ...(canvasStyle(accent) === "jflap" ? [{ label: "Entrar no modo JFLAP", act: enterJflap }] : []),
     "-",
     { label: "Tela cheia", role: "togglefullscreen" },
@@ -330,6 +341,16 @@ export function useAppMenus(): Menu[] {
 
 // ── Hamburger ────────────────────────────────────────────────────
 
+/** Keeps a submenu inside the window: it moves up when it would run past the bottom. */
+function fitFlyout(wrapper: HTMLElement) {
+  const menu = wrapper.querySelector<HTMLElement>(":scope > .flyout-menu");
+  if (!menu) return;
+  menu.style.top = "";
+  const r = menu.getBoundingClientRect();
+  const over = r.bottom - (window.innerHeight - 8);
+  if (over > 0) menu.style.top = `${-Math.min(over, r.top - 8)}px`;
+}
+
 function Entries({ items, close }: { items: MenuItem[]; close: () => void }) {
   // Native-only items, and the separators they leave behind, stay out
   const shown = items.filter((it) => it === "-" || !it.role).filter((it, i, l) => it !== "-" || (i > 0 && i < l.length - 1 && l[i + 1] !== "-"));
@@ -337,7 +358,12 @@ function Entries({ items, close }: { items: MenuItem[]; close: () => void }) {
     it === "-" ? (
       <div key={i} className="my-1 h-px bg-border" />
     ) : (
-      <div key={it.label} className={cx(it.sub && !it.off && "flyout", "relative")}>
+      <div
+        key={it.label}
+        className={cx(it.sub && !it.off && "flyout", "relative")}
+        onMouseEnter={it.sub && !it.off ? (e) => fitFlyout(e.currentTarget) : undefined}
+        onFocus={it.sub && !it.off ? (e) => fitFlyout(e.currentTarget) : undefined}
+      >
         <button
           disabled={it.off}
           className="flex w-full items-center gap-2 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-left text-[13px] text-text hover:bg-panel-2 disabled:opacity-40"

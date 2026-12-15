@@ -3,7 +3,7 @@ import { EXAMPLES } from "@/lib/examples";
 import { parseFile, toJff, toJson } from "@/lib/fileio";
 import { computeEdges, labelOf } from "@/lib/geometry";
 import { docToJff } from "@/lib/jflap";
-import { ACCENTS, accentCss, resolveTheme } from "@/lib/theme";
+import { ACCENTS, accentCss, customCss, isColor, parseTheme, readCustomThemes, resolveTheme, setCustomThemes, themeFile } from "@/lib/theme";
 import { nextStateName, normBlank, normEps, transitionLabel } from "@/lib/types";
 import { bmp, gif } from "@/components/jflap/image";
 import { fa } from "./helpers";
@@ -85,6 +85,66 @@ describe("themes", () => {
   });
   test("every one has its colours", () => {
     for (const a of ACCENTS) expect(accentCss()).toContain(`[data-accent="${a.id}"]`);
+  });
+});
+
+describe("themes from .json files", () => {
+  const both = { name: "Café Noturno", light: { accent: "#8a5a2b", bg: "#fbf6ef" }, dark: { accent: "#e0a96d", "--canvas": "#1b1410" } };
+
+  test("a file with both modes follows the mode", () => {
+    const t = parseTheme(JSON.stringify(both));
+    expect(t).toMatchObject({ id: "custom-cafe-noturno", name: "Café Noturno", light: "#8a5a2b", dark: "#e0a96d", only: undefined });
+    expect(t.vars?.dark).toEqual({ accent: "#e0a96d", canvas: "#1b1410" });
+    setCustomThemes([t]);
+    expect(resolveTheme("system", t.id, true)).toBe("dark");
+    expect(resolveTheme("light", t.id, true)).toBe("light");
+    setCustomThemes([]);
+  });
+
+  test("a file with one mode is always that mode", () => {
+    const t = parseTheme({ name: "Noite", dark: { accent: "oklch(70% 0.15 250)", "accent-fg": "black" } });
+    expect(t.only).toBe("dark");
+    expect([t.light, t.fgLight]).toEqual(["oklch(70% 0.15 250)", "black"]);
+    setCustomThemes([t]);
+    for (const mode of ["system", "light", "dark"] as const) expect(resolveTheme(mode, t.id, false)).toBe("dark");
+    setCustomThemes([]);
+  });
+
+  test("each mode only sets its own colours", () => {
+    const css = customCss([parseTheme(both)]);
+    expect(css).toContain(':root:not(.dark)[data-accent="custom-cafe-noturno"]{--accent:#8a5a2b;--bg:#fbf6ef}');
+    expect(css).toContain(':root.dark[data-accent="custom-cafe-noturno"]{--accent:#e0a96d;--canvas:#1b1410}');
+  });
+
+  test("files that are not themes say why", () => {
+    const why = (v: unknown) => {
+      try {
+        parseTheme(v);
+      } catch (e) {
+        return (e as Error).message;
+      }
+      return "";
+    };
+    expect(why("{")).toContain("JSON");
+    expect(why({ light: { accent: "red" } })).toContain("name");
+    expect(why({ name: "X" })).toContain('"light", "dark"');
+    expect(why({ name: "X", light: { acent: "red" } })).toContain('"light.acent"');
+    expect(why({ name: "X", dark: { bg: 3 } })).toContain('"dark.bg"');
+    expect(why({ name: "X", dark: {} })).toContain("nenhuma cor");
+  });
+
+  test("colours cannot leave their declaration or load anything", () => {
+    for (const ok of ["#abc", "#aabbccdd", "transparent", "rgb(1 2 3 / 50%)", "color-mix(in srgb, var(--accent) 20%, var(--panel))"]) expect([ok, isColor(ok)]).toEqual([ok, true]);
+    for (const bad of ["red;}body{display:none", "url(http://x)", "image-set(\"a.png\" 1x)", "</style><script>", "#ggg", "calc(1px)", "red blue", "var(--x)}"])
+      expect([bad, isColor(bad)]).toEqual([bad, false]);
+  });
+
+  test("stored themes come back as they were, skipping broken ones", () => {
+    const t = parseTheme(both);
+    const raw = JSON.stringify([themeFile(t), { name: "Quebrado", light: { bg: "url(x)" } }, themeFile(t)]);
+    expect(readCustomThemes(raw)).toEqual([t]);
+    expect(readCustomThemes("nonsense")).toEqual([]);
+    expect(readCustomThemes(null)).toEqual([]);
   });
 });
 

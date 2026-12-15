@@ -3,6 +3,7 @@
 import { Doc, useStore } from "./store";
 import { parseFile, toJson } from "./fileio";
 import { docToJff } from "./jflap";
+import { currentThemeFile, findAccent, parseTheme, themeFileName } from "./theme";
 
 export interface ElectronAPI {
   isElectron: true;
@@ -18,7 +19,7 @@ export interface ElectronAPI {
   }) => Promise<{ filePath: string; name: string } | null>;
   onMenu: (cb: (channel: string) => void) => () => void;
   /** Sets the native theme source; resolves to whether the native theme is now dark */
-  setTheme?: (opts: { mode: string; accent: string; lightOnly: boolean }) => Promise<boolean>;
+  setTheme?: (opts: { mode: string; accent: string; lightOnly: boolean; darkOnly: boolean }) => Promise<boolean>;
   /** What this window should show: its documents, and whether it is a JFLAP-mode window */
   takeSession?: () => Promise<{ jflap: boolean; docs: Doc[] }>;
   putSession?: (docs: Doc[]) => void;
@@ -131,6 +132,32 @@ export async function exportJff() {
     filters: [{ name: "JFLAP", extensions: ["jff"] }],
   });
   if (res) showToast(`Exportado: ${res.name}`, "ok");
+}
+
+/** Asks for a theme file and switches to it. */
+export async function importTheme() {
+  const { addCustomTheme, showToast } = useStore.getState();
+  try {
+    const res = await pickFile();
+    if (!res) return;
+    const theme = parseTheme(res.content);
+    addCustomTheme(theme);
+    showToast(`Tema importado: ${theme.name}`, "ok");
+  } catch (e) {
+    showToast(`Tema inválido: ${(e as Error).message}`, "error");
+  }
+}
+
+/** Saves the theme on screen as a .json file, to edit and import back. */
+export async function exportTheme() {
+  const { accent, showToast } = useStore.getState();
+  const file = currentThemeFile(accent);
+  const name = themeFileName(file);
+  const content = JSON.stringify(file, null, 2) + "\n";
+  const api = electron();
+  if (!api) return browserDownload(name, content, "application/json");
+  const res = await api.saveFile({ defaultName: name, content, filters: [{ name: "Tema", extensions: ["json"] }] });
+  if (res) showToast(`Tema ${findAccent(accent).name} exportado: ${res.name}`, "ok");
 }
 
 const SVG_VARS = [

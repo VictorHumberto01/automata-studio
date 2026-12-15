@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { THEME_VARS, parseTheme } from "../../src/lib/theme";
 import { EXAMPLES } from "../../src/lib/examples";
 import { expect, test } from "./app";
 
@@ -209,5 +211,58 @@ test.describe("themes", () => {
     await expect(page.locator("html")).not.toHaveClass(/dark/);
     await app.menu("Visualizar", "Tema de cor", "Violeta");
     await expect(page.locator("html")).toHaveClass(/dark/);
+  });
+
+  test("a theme comes from a .json file, and stays until removed", async ({ app, page }) => {
+    await app.example("AFD — termina");
+    await app.menu("Visualizar", "Aparência", "Claro");
+    const html = page.locator("html");
+    const canvas = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--canvas").trim());
+    const theme = { name: "Noite Azul", dark: { accent: "#ff8800", canvas: "#001122" } };
+    const chooser = page.waitForEvent("filechooser");
+    await app.menu("Visualizar", "Tema de cor", "Importar tema");
+    await (await chooser).setFiles({ name: "noite.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(theme)) });
+    await expect(page.getByText("Tema importado: Noite Azul")).toBeVisible();
+    // It only has a dark variant, whatever the mode says
+    await expect(html).toHaveAttribute("data-accent", "custom-noite-azul");
+    await expect(html).toHaveClass(/dark/);
+    await expect.poll(canvas).toBe("#001122");
+
+    await page.reload();
+    await expect(html).toHaveAttribute("data-accent", "custom-noite-azul");
+    await expect(html).toHaveClass(/dark/);
+    await expect.poll(canvas).toBe("#001122");
+
+    await app.menu("Visualizar", "Tema de cor", "Remover tema Noite Azul");
+    await page.getByRole("dialog").getByRole("button", { name: "Remover" }).click();
+    await expect(html).toHaveAttribute("data-accent", "violet");
+    await expect(html).not.toHaveClass(/dark/);
+    await page.reload();
+    await expect(html).toHaveAttribute("data-accent", "violet");
+  });
+
+  test("a file that is not a theme is refused", async ({ app, page }) => {
+    await app.example("AFD — termina");
+    const chooser = page.waitForEvent("filechooser");
+    await app.menu("Visualizar", "Tema de cor", "Importar tema");
+    await (await chooser).setFiles({ name: "x.json", mimeType: "application/json", buffer: Buffer.from('{"name":"X","light":{"bg":"red;}"}}') });
+    await expect(page.getByText('Tema inválido: "light.bg" não é uma cor válida')).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("data-accent", "violet");
+  });
+
+  test("the theme on screen is exported as a file that imports back", async ({ app, page }) => {
+    await app.example("AFD — termina");
+    for (const [theme, modes] of [["Violeta", ["light", "dark"]], ["JFLAP", ["light"]]] as const) {
+      await app.menu("Visualizar", "Tema de cor", theme);
+      const download = page.waitForEvent("download");
+      await app.menu("Visualizar", "Tema de cor", "Exportar tema atual");
+      const d = await download;
+      const file = JSON.parse(readFileSync(await d.path(), "utf8"));
+      expect([d.suggestedFilename(), Object.keys(file)]).toEqual([`${theme.toLowerCase()}-personalizado.json`, ["name", ...modes]]);
+      const t = parseTheme(file);
+      expect(Object.keys(t.vars!.light!).length).toBe(THEME_VARS.length);
+      // The mode that is not on screen too
+      if (theme === "Violeta") expect([file.light.bg, file.light.accent, file.dark.bg, file.dark.accent]).toEqual(["#f6f6f8", "#5b4cf0", "#0a0b0f", "#8b7dff"]);
+    }
   });
 });

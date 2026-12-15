@@ -35,11 +35,11 @@ let switching = false;
 // ── Appearance (persisted so the window opens with the right colours) ──
 const SETTINGS_FILE = () => path.join(app.getPath("userData"), "settings.json");
 const BG = { light: "#f6f6f8", dark: "#0a0b0f" };
-const appearance = { mode: "system", accent: "violet", lightOnly: false, jflap: false };
+const appearance = { mode: "system", accent: "violet", lightOnly: false, darkOnly: false, jflap: false };
 
-// Some themes only exist in light; the chosen mode is kept for when the user leaves them
+// Some themes only exist in light (or dark); the chosen mode is kept for when the user leaves them
 function applyNativeTheme() {
-  nativeTheme.themeSource = appearance.lightOnly ? "light" : appearance.mode;
+  nativeTheme.themeSource = appearance.lightOnly ? "light" : appearance.darkOnly ? "dark" : appearance.mode;
 }
 
 function loadAppearance() {
@@ -48,13 +48,14 @@ function loadAppearance() {
     if (["system", "light", "dark"].includes(data.mode)) appearance.mode = data.mode;
     if (typeof data.accent === "string") appearance.accent = data.accent;
     appearance.lightOnly = data.lightOnly === true;
+    appearance.darkOnly = data.darkOnly === true;
     appearance.jflap = data.jflap === true && data.accent === "jflap";
   } catch {}
   applyNativeTheme();
 }
 
 function saveAppearance() {
-  fs.writeFile(SETTINGS_FILE(), JSON.stringify({ mode: appearance.mode, accent: appearance.accent, lightOnly: appearance.lightOnly, jflap: appearance.jflap })).catch(() => {});
+  fs.writeFile(SETTINGS_FILE(), JSON.stringify({ mode: appearance.mode, accent: appearance.accent, lightOnly: appearance.lightOnly, darkOnly: appearance.darkOnly, jflap: appearance.jflap })).catch(() => {});
 }
 
 const currentBg = () => (nativeTheme.shouldUseDarkColors ? BG.dark : BG.light);
@@ -251,11 +252,12 @@ ipcMain.handle("file:save", async (e, { filePath, defaultName, content, filters,
   return { filePath: target, name: path.basename(target) };
 });
 
-ipcMain.handle("theme:set", (_e, { mode, accent, lightOnly }) => {
+ipcMain.handle("theme:set", (_e, { mode, accent, lightOnly, darkOnly }) => {
   const changed = mode !== appearance.mode || accent !== appearance.accent;
   if (["system", "light", "dark"].includes(mode)) appearance.mode = mode;
   if (typeof accent === "string") appearance.accent = accent;
   appearance.lightOnly = lightOnly === true;
+  appearance.darkOnly = darkOnly === true;
   applyNativeTheme();
   for (const w of BrowserWindow.getAllWindows()) w.setBackgroundColor(currentBg());
   if (changed) saveAppearance();

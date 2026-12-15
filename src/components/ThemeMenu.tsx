@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Check, Monitor, Moon, Sun } from "lucide-react";
+import { ArrowRight, Check, Download, Monitor, Moon, Sun, Upload, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { accel, accelLabel } from "@/lib/menu";
-import { ACCENTS, ThemeMode, canvasStyle, findAccent, isLightOnly } from "@/lib/theme";
+import { ThemeMode, allAccents, canvasStyle, findAccent, fixedMode } from "@/lib/theme";
+import { exportTheme, importTheme } from "@/lib/platform";
 import { computeEdges } from "@/lib/geometry";
 import { Automaton } from "@/lib/types";
 import { JflapArrowMarker, JflapEdge, JflapState } from "./JflapCanvas";
@@ -17,10 +18,17 @@ const MODES: { id: ThemeMode; label: string; icon: React.ReactNode }[] = [
   { id: "dark", label: "Escuro", icon: <Moon size={14} /> },
 ];
 
+/** Asks, then forgets an imported theme. */
+export async function removeTheme(id: string) {
+  const { name } = findAccent(id);
+  if (await askConfirm(`Remover o tema ${name}? Para usá-lo de novo, importe o arquivo outra vez.`, "Remover")) useStore.getState().removeCustomTheme(id);
+}
+
 export function ThemeMenu() {
   const themeMode = useStore((s) => s.themeMode);
   const resolved = useStore((s) => s.resolvedTheme);
   const accent = useStore((s) => s.accent);
+  useStore((s) => s.customThemes);
   const { setThemeMode, setAccent, setJflapMode } = useStore.getState();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -39,8 +47,8 @@ export function ThemeMenu() {
     };
   }, [open]);
 
-  const lightOnly = isLightOnly(accent);
-  const Icon = lightOnly ? Sun : themeMode === "system" ? Monitor : resolved === "dark" ? Moon : Sun;
+  const only = fixedMode(accent);
+  const Icon = only === "light" ? Sun : only === "dark" ? Moon : themeMode === "system" ? Monitor : resolved === "dark" ? Moon : Sun;
 
   const enterJflap = async () => {
     setOpen(false);
@@ -73,7 +81,7 @@ export function ThemeMenu() {
             {MODES.map((m) => (
               <button
                 key={m.id}
-                disabled={lightOnly}
+                disabled={!!only}
                 onClick={() => setThemeMode(m.id)}
                 className={cx(
                   "flex flex-col items-center gap-1 rounded-lg py-2 text-[12px] font-medium transition-all disabled:pointer-events-none disabled:opacity-50",
@@ -86,48 +94,78 @@ export function ThemeMenu() {
             ))}
           </div>
           <p className="mt-2 text-[11px] text-faint">
-            {lightOnly
-              ? `O tema ${findAccent(accent).name} só tem versão clara.`
+            {only
+              ? `O tema ${findAccent(accent).name} só tem versão ${only === "dark" ? "escura" : "clara"}.`
               : themeMode === "system"
               ? `Seguindo o sistema operacional · agora ${resolved === "dark" ? "escuro" : "claro"}`
               : "Alternar claro/escuro rapidamente:"}{" "}
-            {!lightOnly && themeMode !== "system" && <Kbd>{accelLabel(accel("L", true))}</Kbd>}
+            {!only && themeMode !== "system" && <Kbd>{accelLabel(accel("L", true))}</Kbd>}
           </p>
 
           <div className="mb-2 mt-4 text-[11px] font-semibold uppercase tracking-wider text-faint">Tema de cor</div>
           <div className="grid grid-cols-4 gap-1.5">
-            {ACCENTS.map((a) => {
+            {allAccents().map((a) => {
               const active = a.id === accent;
               return (
-                <button
-                  key={a.id}
-                  onClick={() => setAccent(a.id)}
-                  title={a.name}
-                  className={cx(
-                    "flex flex-col items-center gap-1.5 rounded-xl px-1 py-2 text-[11px] transition-colors",
-                    active ? "bg-panel-2 text-text" : "text-muted hover:bg-panel-2/60 hover:text-text"
-                  )}
-                >
-                  <span
+                <div key={a.id} className="group relative">
+                  <button
+                    onClick={() => setAccent(a.id)}
+                    title={a.name}
                     className={cx(
-                      "grid h-7 w-7 place-items-center rounded-full transition-transform",
-                      active ? "scale-110 ring-2 ring-offset-2 ring-offset-elev" : "ring-1 ring-border"
+                      "flex w-full flex-col items-center gap-1.5 rounded-xl px-1 py-2 text-[11px] transition-colors",
+                      active ? "bg-panel-2 text-text" : "text-muted hover:bg-panel-2/60 hover:text-text"
                     )}
-                    style={{
-                      // A theme with its own canvas is shown as one of its states
-                      background: a.canvas
-                        ? "radial-gradient(circle, #ffff96 0 62%, #000 64% 68%, #ffff96 70%)"
-                        : `linear-gradient(135deg, ${a.light} 0 50%, ${a.dark} 50% 100%)`,
-                      border: a.canvas ? "1px solid #000" : undefined,
-                      ["--tw-ring-color" as string]: active ? (resolved === "dark" ? a.dark : a.light) : undefined,
-                    }}
                   >
-                    {active && <Check size={13} strokeWidth={3} className={a.canvas ? "text-black" : "text-white drop-shadow"} />}
-                  </span>
-                  {a.name}
-                </button>
+                    <span
+                      className={cx(
+                        "grid h-7 w-7 place-items-center rounded-full transition-transform",
+                        active ? "scale-110 ring-2 ring-offset-2 ring-offset-elev" : "ring-1 ring-border"
+                      )}
+                      style={{
+                        // A theme with its own canvas is shown as one of its states
+                        background: a.canvas
+                          ? "radial-gradient(circle, #ffff96 0 62%, #000 64% 68%, #ffff96 70%)"
+                          : `linear-gradient(135deg, ${a.light} 0 50%, ${a.dark} 50% 100%)`,
+                        border: a.canvas ? "1px solid #000" : undefined,
+                        ["--tw-ring-color" as string]: active ? (resolved === "dark" ? a.dark : a.light) : undefined,
+                      }}
+                    >
+                      {active && <Check size={13} strokeWidth={3} className={a.canvas ? "text-black" : "text-white drop-shadow"} />}
+                    </span>
+                    <span className="max-w-full truncate">{a.name}</span>
+                  </button>
+                  {a.vars && (
+                    <button
+                      onClick={() => removeTheme(a.id)}
+                      title={`Remover o tema ${a.name}`}
+                      aria-label={`Remover o tema ${a.name}`}
+                      className="absolute right-0.5 top-0.5 grid h-4 w-4 place-items-center rounded-full bg-elev text-muted opacity-0 ring-1 ring-border transition-opacity hover:text-bad focus-visible:opacity-100 group-hover:opacity-100"
+                    >
+                      <X size={10} strokeWidth={2.5} />
+                    </button>
+                  )}
+                </div>
               );
             })}
+          </div>
+
+          <div className="mt-2 grid grid-cols-2 gap-1.5">
+            <button
+              onClick={() => importTheme()}
+              title="Abre um tema salvo em .json"
+              className="flex items-center justify-center gap-1.5 rounded-lg border border-border bg-panel px-2 py-1.5 text-[11px] font-medium text-muted transition-colors hover:bg-panel-2 hover:text-text"
+            >
+              <Upload size={12} />
+              Importar .json
+            </button>
+            <button
+              onClick={() => exportTheme()}
+              title="Salva o tema atual em .json, para editar e importar de volta"
+              className="flex items-center justify-center gap-1.5 rounded-lg border border-border bg-panel px-2 py-1.5 text-[11px] font-medium text-muted transition-colors hover:bg-panel-2 hover:text-text"
+            >
+              <Download size={12} />
+              Exportar atual
+            </button>
           </div>
 
           {canvasStyle(accent) === "jflap" && (
