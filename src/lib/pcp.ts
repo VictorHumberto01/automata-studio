@@ -413,8 +413,8 @@ export function replaySteps(
   return steps;
 }
 
-/** Formats the MPCP -> PCP construction as plain Portuguese text suitable for copying to a notebook. */
-export function formatNotebookText(pairs: Pair[]): string {
+/** Formats the MPCP -> PCP construction as plain Portuguese text to copy to the clipboard. */
+export function formatConstructionText(pairs: Pair[]): string {
   const { pairs: derived, y, z } = mpcpToPcp(pairs);
   const k = pairs.length;
   const lines: string[] = [];

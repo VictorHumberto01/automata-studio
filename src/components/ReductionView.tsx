@@ -30,7 +30,7 @@ import {
   PcpExample,
   PcpMode,
   SearchResult,
-  formatNotebookText,
+  formatConstructionText,
   mapMpcpSolution,
   mpcpToPcp,
   replaySteps,
@@ -41,21 +41,6 @@ import {
 import { ReductionDoc, useStore } from "@/lib/store";
 import { Domino, HighlightedString } from "./Domino";
 import { Badge, Button, cx } from "./ui";
-
-const EXAM_QA: { q: string; a: string }[] = [
-  {
-    q: "O problema possui solução?",
-    a: "Depende da instância, e não existe algoritmo que decida isso em geral (PCP é indecidível). É RE: se há solução, uma busca sistemática a encontra.",
-  },
-  {
-    q: "É possível provar que não existe solução?",
-    a: "Em instâncias particulares sim (ex.: pares (a,b), ou um argumento de tamanho). No caso geral não há método.",
-  },
-  {
-    q: "O que significa não haver redução de P1 para P2?",
-    a: "Que P1 não é mais fácil que P2 pela redução. Por exemplo, se P1 não é RE e P2 é RE, não pode existir redução de P1 para P2. A seta vai do problema difícil conhecido para o novo.",
-  },
-];
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -263,11 +248,11 @@ export function ReductionView({ doc }: { doc: ReductionDoc }) {
     showToast("Instância PCP aberta em nova aba", "ok");
   };
 
-  const copyNotebook = async () => {
+  const copyConstruction = async () => {
     if (!canConvert) return;
-    const text = formatNotebookText(doc.pairs);
+    const text = formatConstructionText(doc.pairs);
     const ok = await copyText(text);
-    if (ok) showToast("Copiado para o caderno", "ok");
+    if (ok) showToast("Construção copiada", "ok");
     else showToast("Não foi possível copiar para a área de transferência", "error");
   };
 
@@ -593,10 +578,10 @@ export function ReductionView({ doc }: { doc: ReductionDoc }) {
                   variant="secondary"
                   icon={<Copy size={13} />}
                   disabled={!canConvert}
-                  aria-label="Copiar para o caderno"
-                  onClick={copyNotebook}
+                  aria-label="Copiar construção"
+                  onClick={copyConstruction}
                 >
-                  Copiar para o caderno
+                  Copiar construção
                 </Button>
               </div>
             </div>
@@ -798,10 +783,10 @@ export function ReductionView({ doc }: { doc: ReductionDoc }) {
                     variant="secondary"
                     size="sm"
                     icon={<Copy size={13} />}
-                    aria-label="Copiar construção para o caderno"
-                    onClick={copyNotebook}
+                    aria-label="Copiar construção"
+                    onClick={copyConstruction}
                   >
-                    Copiar para o caderno
+                    Copiar construção
                   </Button>
                 </div>
 
@@ -1174,29 +1159,14 @@ export function ReductionView({ doc }: { doc: ReductionDoc }) {
         </div>
       </main>
 
-      {/* 7. Didactic sidebar ("Para a prova") */}
+      {/* 7. Notation sidebar */}
       <aside className="w-full shrink-0 border-t border-border bg-panel p-5 lg:w-[340px] lg:overflow-y-auto lg:border-l lg:border-t-0">
         <div className="space-y-5 select-text">
           <div>
             <div className="mb-3 flex items-center gap-2">
               <BookOpen size={15} className="text-accent" />
-              <h2 className="text-[12px] font-bold uppercase tracking-wider text-text">Para a prova</h2>
+              <h2 className="text-[12px] font-bold uppercase tracking-wider text-text">Resumo da notação (HMU)</h2>
             </div>
-
-            <div className="space-y-3">
-              {EXAM_QA.map((item) => (
-                <div key={item.q} className="rounded-xl border border-border bg-panel-2 p-3.5">
-                  <h3 className="text-[13px] font-semibold text-text">{item.q}</h3>
-                  <p className="mt-1.5 text-[12px] leading-relaxed text-muted">{item.a}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="border-t border-border pt-4">
-            <h3 className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-faint">
-              Resumo da notação (HMU)
-            </h3>
             <ul className="space-y-2 rounded-xl border border-border bg-panel-2 p-3.5 text-[12px] leading-relaxed text-muted">
               <li>
                 <span className="font-mono font-semibold text-text">yᵢ</span>: insere{" "}

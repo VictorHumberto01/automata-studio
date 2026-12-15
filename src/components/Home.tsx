@@ -1,10 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight, Columns2, FolderOpen, Layers, Regex, Workflow, Cpu, Wand2, X } from "lucide-react";
+import { ArrowRight, FolderOpen, Layers, Regex, Workflow, Cpu, Wand2, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { EXAMPLES } from "@/lib/examples";
-import { PCP_EXAMPLES } from "@/lib/pcp";
 import { openFile } from "@/lib/platform";
 import { MachineType, TYPE_SHORT } from "@/lib/types";
 import { RegexToFa } from "./ConvertPanel";
@@ -54,7 +53,7 @@ const KINDS: { type: MachineType; title: string; desc: string; icon: React.React
 ];
 
 export function Home() {
-  const { newDoc, openDoc, patchDoc, openReduction } = useStore.getState();
+  const { newDoc, openDoc, patchDoc } = useStore.getState();
   const [regexOpen, setRegexOpen] = useState(false);
   const [hl, setHl] = useState<LevelId | null>(null);
 
@@ -78,7 +77,7 @@ export function Home() {
         </div>
 
         <h2 className="mb-3 mt-12 text-[11px] font-semibold uppercase tracking-wider text-faint">Novo</h2>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           {KINDS.map((k) => (
             <button
               key={k.type}
@@ -147,28 +146,6 @@ export function Home() {
               <ArrowRight size={14} className="ml-auto text-faint transition-all group-hover:translate-x-0.5 group-hover:text-accent" />
             </div>
           </button>
-          <button
-            onClick={() => openReduction({ mode: "mpcp", pairs: [{ top: "", bottom: "" }], title: "Redução MPCP → PCP" })}
-            onMouseEnter={() => setHl("re")}
-            onMouseLeave={() => setHl(null)}
-            className="group flex flex-col rounded-2xl border border-border bg-panel p-5 text-left transition-all hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-pop"
-          >
-            <div className="mb-4 flex items-start justify-between">
-              <span className="grid h-10 w-10 place-items-center rounded-xl bg-accent-soft text-accent">
-                <Columns2 size={20} />
-              </span>
-            </div>
-            <div className="text-[15px] font-semibold text-text">Redução MPCP → PCP</div>
-            <div className="mt-1 flex-1 text-[12px] leading-relaxed text-muted">
-              Construa instâncias MPCP/PCP, converta na notação de Hopcroft–Motwani–Ullman e busque soluções.
-            </div>
-            <div className="mt-3 flex items-center gap-1">
-              <Badge>MPCP</Badge>
-              <Badge>PCP</Badge>
-              <Badge>RE</Badge>
-              <ArrowRight size={14} className="ml-auto text-faint transition-all group-hover:translate-x-0.5 group-hover:text-accent" />
-            </div>
-          </button>
         </div>
 
         <div className="mt-4 flex items-center gap-3">
@@ -193,33 +170,6 @@ export function Home() {
               </span>
               <span>
                 <span className="block text-[13px] font-semibold text-text">{ex.title}</span>
-                <span className="block text-[12px] text-muted">{ex.description}</span>
-              </span>
-            </button>
-          ))}
-        </div>
-
-        <h2 className="mb-3 mt-8 text-[11px] font-semibold uppercase tracking-wider text-faint">Exemplos · Redução MPCP → PCP</h2>
-        <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-          {PCP_EXAMPLES.map((ex) => (
-            <button
-              key={ex.id}
-              onClick={() =>
-                openReduction({
-                  title: `Exemplo ${ex.id} — ${ex.title}`,
-                  mode: ex.mode,
-                  pairs: ex.pairs.map((p) => ({ ...p })),
-                })
-              }
-              className="group flex items-start gap-3 rounded-xl border border-border bg-panel px-4 py-3 text-left transition-all hover:border-accent/50 hover:bg-elev"
-            >
-              <span className="mt-0.5 grid h-7 min-w-10 place-items-center rounded-lg bg-panel-2 px-1.5 font-mono text-[10px] font-bold text-muted group-hover:text-accent">
-                {ex.mode === "mpcp" ? "MPCP" : "PCP"}
-              </span>
-              <span>
-                <span className="block text-[13px] font-semibold text-text">
-                  Exemplo {ex.id} — {ex.title}
-                </span>
                 <span className="block text-[12px] text-muted">{ex.description}</span>
               </span>
             </button>

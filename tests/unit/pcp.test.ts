@@ -5,7 +5,7 @@ import {
   PCP_EXAMPLES,
   Pair,
   codePointLength,
-  formatNotebookText,
+  formatConstructionText,
   mapMpcpSolution,
   mapPcpSolution,
   mpcpToPcp,
@@ -119,7 +119,7 @@ describe("PCP / MPCP core examples", () => {
   });
 });
 
-describe("validation, Unicode, edge cases, replay, notebook, and async search", () => {
+describe("validation, Unicode, edge cases, replay, text export, and async search", () => {
   test("validate rejects empty list, empty strings, and reserved symbols (* and $) in Portuguese", () => {
     const emptyList = validate([]);
     expect(emptyList.valid).toBe(false);
@@ -375,9 +375,9 @@ describe("validation, Unicode, edge cases, replay, notebook, and async search", 
     await expect(promise).rejects.toMatchObject({ name: "AbortError" });
   });
 
-  test("formatNotebookText includes y_i, z_i, and derived pairs 0..k+1", () => {
+  test("formatConstructionText includes y_i, z_i, and derived pairs 0..k+1", () => {
     const pairs = PCP_EXAMPLES[0].pairs;
-    const text = formatNotebookText(pairs);
+    const text = formatConstructionText(pairs);
     expect(text).toContain("y_1 = 1*0*1*1*1*");
     expect(text).toContain("z_1 = *1*0");
     expect(text).toContain("y_2 = 1*");

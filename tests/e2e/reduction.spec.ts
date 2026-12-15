@@ -3,9 +3,9 @@ import { expect, test } from "./app";
 
 test.beforeEach(({ app }) => app.start());
 
-test("MPCP -> PCP card: load example A, convert in 3 steps, solve, replay, and see mapped solution", async ({ app, page }) => {
-  // Open the Reduction card from Home
-  await page.getByRole("button", { name: /Redução MPCP → PCP/ }).click();
+test("MPCP -> PCP: load example A, convert in 3 steps, solve, replay, and see mapped solution", async ({ app, page }) => {
+  // Open a blank reduction from the Converter menu
+  await app.menu("Converter", "Redução MPCP → PCP", "Nova instância");
   await expect(page.getByRole("heading", { name: "Redução MPCP → PCP", exact: true })).toBeVisible();
 
   // Load Example A inside the editor
@@ -53,9 +53,9 @@ test("MPCP -> PCP card: load example A, convert in 3 steps, solve, replay, and s
   await expect(page.getByText("*1*0*1*1*1*1*1*1*0*$")).toBeVisible();
 });
 
-test("examples C and D show exact none and inconclusive messages, and editing clears old results", async ({ page }) => {
-  // Example C from Home: provably no solution
-  await page.getByRole("button", { name: /Exemplo C — Sem solução/ }).click();
+test("examples C and D show exact none and inconclusive messages, and editing clears old results", async ({ app, page }) => {
+  // Example C from the menu: provably no solution
+  await app.menu("Converter", "Redução MPCP → PCP", "Exemplo C — Sem solução");
   await page.getByRole("button", { name: "Buscar solução", exact: true }).click();
   await expect(page.getByText(NONE_MESSAGE)).toBeVisible();
 
@@ -79,9 +79,8 @@ test("reduction tab does not break automaton tabs, menus, save/export, or closin
   await app.draw(150);
   await expect(app.states()).toHaveCount(1);
 
-  // Return to Home and open a Reduction tab
-  await page.getByRole("button", { name: "Início", exact: true }).first().click();
-  await page.getByRole("button", { name: /Exemplo B — PCP reordenado/ }).click();
+  // Open a Reduction tab from the menu
+  await app.menu("Converter", "Redução MPCP → PCP", "Exemplo B — PCP reordenado");
 
   // Save and Export must be disabled on the reduction tab
   await expect(page.getByRole("button", { name: /^Salvar \(/ })).toBeDisabled();

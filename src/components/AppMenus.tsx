@@ -8,6 +8,7 @@ import { analyze } from "@/lib/analyze";
 import { complementDfa, completeDfa, faToRegex, minimizeDfa, nfaToDfa } from "@/lib/convert";
 import * as J from "@/lib/jflap";
 import { layeredLayout } from "@/lib/layout";
+import { PCP_EXAMPLES } from "@/lib/pcp";
 import { Menu, MenuItem, accel, accelLabel } from "@/lib/menu";
 import { exportJff, exportSvg, openFile, saveFile } from "@/lib/platform";
 import { Doc, useActiveDoc, useActiveReduction, useStore } from "@/lib/store";
@@ -285,6 +286,20 @@ export function useAppMenus(): Menu[] {
     { label: "Combinar autômatos…", off: none, act: withOther("Combinar com", (d) => s.openDoc(J.combine(a!, d.automaton), `${doc!.title} + ${d.title}`)) },
     { label: "Adicionar estado armadilha", off: !dfa, act: convert((x) => completeDfa(x), "completo") },
     { label: "Complemento", off: !dfa, act: convert(complementDfa, "complemento") },
+    "-",
+    {
+      label: "Redução MPCP → PCP",
+      sub: [
+        { label: "Nova instância", act: () => s.openReduction() },
+        "-",
+        ...PCP_EXAMPLES.map(
+          (ex): MenuItem => ({
+            label: `Exemplo ${ex.id} — ${ex.title}`,
+            act: () => s.openReduction({ title: `Exemplo ${ex.id} — ${ex.title}`, mode: ex.mode, pairs: ex.pairs }),
+          })
+        ),
+      ],
+    },
   ];
   const help: MenuItem[] = [
     { label: "Atalhos", act: () => showModal("Atalhos", SHORTCUTS) },
