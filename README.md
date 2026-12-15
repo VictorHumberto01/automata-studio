@@ -10,6 +10,7 @@ Editor e simulador de autômatos para desktop (Tauri + Next.js), inspirado no JF
 - **Da linguagem ao autômato**: escreva `{aⁿbⁿ | n ≥ 0}`, `{wwᴿ | w ∈ {a,b}*}` ou "termina com ab e tem número par de a's"
   e o app gera um AFD, um AP ou uma MT, conferindo o resultado com centenas de palavras
 - **Máquinas de Turing** de uma fita (L/R/S), com saída da fita
+- **Redução MPCP → PCP** (Hopcroft–Motwani–Ullman): visualização em dominós, conversão em 3 etapas com destaque de `*` e `$`, busca em largura limitada e reprodução passo a passo
 - Simulação passo a passo (todas as configurações, pilha e fita visíveis), execução rápida com
   caminho de aceitação, e execução em lote
 - Definição formal e tabela δ, detecção de não determinismo e estados inalcançáveis
@@ -28,6 +29,8 @@ npm start         # build estático + Electron
 npm run dist      # gera instalador com electron-builder
 npm run dev:web   # apenas no navegador (http://localhost:3123)
 ```
+
+A redução **MPCP → PCP** fica em **Converter → Redução MPCP → PCP**, com uma instância vazia e os exemplos A–D. Como o PCP é indecidível, o solucionador usa busca em largura limitada: não encontrar solução até o limite não prova que ela não existe.
 
 ## Desktop
 

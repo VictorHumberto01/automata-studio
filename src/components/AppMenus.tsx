@@ -8,9 +8,10 @@ import { analyze } from "@/lib/analyze";
 import { complementDfa, completeDfa, faToRegex, minimizeDfa, nfaToDfa } from "@/lib/convert";
 import * as J from "@/lib/jflap";
 import { layeredLayout } from "@/lib/layout";
+import { PCP_EXAMPLES } from "@/lib/pcp";
 import { Menu, MenuItem, accel, accelLabel } from "@/lib/menu";
 import { exportJff, exportSvg, openFile, saveFile } from "@/lib/platform";
-import { Doc, useActiveDoc, useStore } from "@/lib/store";
+import { Doc, useActiveDoc, useActiveReduction, useStore } from "@/lib/store";
 import { ACCENTS, canvasStyle, isLightOnly } from "@/lib/theme";
 import { Automaton, EPSILON } from "@/lib/types";
 import { openLanguage } from "./LanguagePanel";
@@ -92,6 +93,7 @@ const SHORTCUTS = (
 
 export function useAppMenus(): Menu[] {
   const doc = useActiveDoc();
+  const reduction = useActiveReduction();
   const docs = useStore((s) => s.docs);
   const themeMode = useStore((s) => s.themeMode);
   const accent = useStore((s) => s.accent);
@@ -141,7 +143,14 @@ export function useAppMenus(): Menu[] {
   const lay = (label: string, kind: J.Layout): MenuItem => ({ label, act: move((x) => J.layout(x, kind)) });
   const mirror = (label: string, line: J.Reflection): MenuItem => ({ label, act: move((x) => J.reflect(x, line)) });
   const close = async () => {
+    if (reduction) return s.closeReduction(reduction.id);
     if (doc && (!doc.dirty || (await askConfirm(`Fechar “${doc.title}” sem salvar?`, "Fechar")))) s.closeDoc(doc.id);
+  };
+  const enterJflap = async () => {
+    if (window.electronAPI?.setJflap && useStore.getState().reductions.length > 0) {
+      if (!(await askConfirm("Entrar no modo JFLAP fecha as abas de redução MPCP → PCP abertas. Continuar?", "Continuar"))) return;
+    }
+    s.setJflapMode(true);
   };
 
   const file: MenuItem[] = [
@@ -166,7 +175,7 @@ export function useAppMenus(): Menu[] {
           ],
     },
     "-",
-    { label: "Fechar aba", accel: accel("W"), off: none, act: close },
+    { label: "Fechar aba", accel: accel("W"), off: !doc && !reduction, act: close },
   ];
   const edit: MenuItem[] = [
     { label: "Desfazer", accel: accel("Z"), act: s.undo },
@@ -255,7 +264,7 @@ export function useAppMenus(): Menu[] {
       ],
     },
     { label: "Tema de cor", sub: ACCENTS.map((x) => ({ label: x.name, checked: x.id === accent, act: () => s.setAccent(x.id) })) },
-    ...(canvasStyle(accent) === "jflap" ? [{ label: "Entrar no modo JFLAP", act: () => s.setJflapMode(true) }] : []),
+    ...(canvasStyle(accent) === "jflap" ? [{ label: "Entrar no modo JFLAP", act: enterJflap }] : []),
     "-",
     { label: "Tela cheia", role: "togglefullscreen" },
     { label: "Ferramentas de desenvolvedor", role: "toggleDevTools" },
@@ -277,6 +286,20 @@ export function useAppMenus(): Menu[] {
     { label: "Combinar autômatos…", off: none, act: withOther("Combinar com", (d) => s.openDoc(J.combine(a!, d.automaton), `${doc!.title} + ${d.title}`)) },
     { label: "Adicionar estado armadilha", off: !dfa, act: convert((x) => completeDfa(x), "completo") },
     { label: "Complemento", off: !dfa, act: convert(complementDfa, "complemento") },
+    "-",
+    {
+      label: "Redução MPCP → PCP",
+      sub: [
+        { label: "Nova instância", act: () => s.openReduction() },
+        "-",
+        ...PCP_EXAMPLES.map(
+          (ex): MenuItem => ({
+            label: `Exemplo ${ex.id} — ${ex.title}`,
+            act: () => s.openReduction({ title: `Exemplo ${ex.id} — ${ex.title}`, mode: ex.mode, pairs: ex.pairs }),
+          })
+        ),
+      ],
+    },
   ];
   const help: MenuItem[] = [
     { label: "Atalhos", act: () => showModal("Atalhos", SHORTCUTS) },

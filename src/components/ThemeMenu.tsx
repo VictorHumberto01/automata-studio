@@ -8,6 +8,7 @@ import { ACCENTS, ThemeMode, canvasStyle, findAccent, isLightOnly } from "@/lib/
 import { computeEdges } from "@/lib/geometry";
 import { Automaton } from "@/lib/types";
 import { JflapArrowMarker, JflapEdge, JflapState } from "./JflapCanvas";
+import { askConfirm } from "./Modal";
 import { Kbd, cx } from "./ui";
 
 const MODES: { id: ThemeMode; label: string; icon: React.ReactNode }[] = [
@@ -40,6 +41,14 @@ export function ThemeMenu() {
 
   const lightOnly = isLightOnly(accent);
   const Icon = lightOnly ? Sun : themeMode === "system" ? Monitor : resolved === "dark" ? Moon : Sun;
+
+  const enterJflap = async () => {
+    setOpen(false);
+    if (window.electronAPI?.setJflap && useStore.getState().reductions.length > 0) {
+      if (!(await askConfirm("Entrar no modo JFLAP fecha as abas de redução MPCP → PCP abertas. Continuar?", "Continuar"))) return;
+    }
+    setJflapMode(true);
+  };
 
   return (
     <div className="relative" ref={ref}>
@@ -123,7 +132,7 @@ export function ThemeMenu() {
 
           {canvasStyle(accent) === "jflap" && (
             <button
-              onClick={() => setJflapMode(true)}
+              onClick={enterJflap}
               className="mt-3 flex w-full items-center justify-between gap-3 rounded-xl border border-border bg-panel px-3 py-2 text-left transition-colors hover:bg-panel-2"
             >
               <span>
