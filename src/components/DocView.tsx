@@ -1,17 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  ArrowUpRight,
-  Circle,
-  Eraser,
-  Focus,
-  LayoutGrid,
-  MousePointer2,
-  Redo2,
-  ScanSearch,
-  Undo2,
-} from "lucide-react";
+import { Eraser, Expand, LayoutGrid, MousePointer2, Redo2, Split, Undo2 } from "lucide-react";
 import { Doc, Panel, useStore } from "@/lib/store";
 import { layeredLayout } from "@/lib/layout";
 import { Canvas, Tool } from "./Canvas";
@@ -20,15 +10,45 @@ import { BatchPanel } from "./BatchPanel";
 import { ConvertPanel } from "./ConvertPanel";
 import { InfoPanel } from "./InfoPanel";
 import { SidePanel } from "./SidePanel";
-import { accel, accelLabel } from "@/lib/menu";
-import { IconButton, cx } from "./ui";
+import { accel, accelKeys } from "@/lib/menu";
+import { cx } from "./ui";
+import { RailButton, RailDivider, RailGroup, StateIcon, TransitionIcon } from "./Toolbar";
 
-const TOOLS: { id: Tool; label: string; key: string; icon: React.ReactNode; hint: string }[] = [
-  { id: "select", label: "Selecionar e mover", key: "V", icon: <MousePointer2 size={17} />, hint: "Arraste estados · arraste no vazio para selecionar · duplo clique cria estado" },
-  { id: "state", label: "Criar estado", key: "S", icon: <Circle size={17} />, hint: "Clique no canvas para criar um estado" },
-  { id: "transition", label: "Criar transição", key: "T", icon: <ArrowUpRight size={17} />, hint: "Arraste de um estado para outro (ou para ele mesmo)" },
-  { id: "delete", label: "Apagar", key: "D", icon: <Eraser size={17} />, hint: "Clique em um estado ou transição para apagar" },
+const TOOLS: { id: Tool; label: string; key: string; icon: React.ReactNode; tip: string; hint: string }[] = [
+  {
+    id: "select",
+    label: "Selecionar e mover",
+    key: "V",
+    icon: <MousePointer2 size={17} />,
+    tip: "Arraste estados para movê-los, ou arraste no vazio para selecionar vários.",
+    hint: "Arraste estados · arraste no vazio para selecionar · duplo clique cria estado",
+  },
+  {
+    id: "state",
+    label: "Criar estado",
+    key: "S",
+    icon: <StateIcon />,
+    tip: "Clique no canvas para pôr um estado.",
+    hint: "Clique no canvas para criar um estado",
+  },
+  {
+    id: "transition",
+    label: "Criar transição",
+    key: "T",
+    icon: <TransitionIcon />,
+    tip: "Arraste de um estado a outro, ou a ele mesmo para um laço.",
+    hint: "Arraste de um estado para outro (ou para ele mesmo)",
+  },
+  {
+    id: "delete",
+    label: "Apagar",
+    key: "D",
+    icon: <Eraser size={17} />,
+    tip: "Clique em um estado ou transição para apagá-lo.",
+    hint: "Clique em um estado ou transição para apagar",
+  },
 ];
+
 
 export function DocView({ doc }: { doc: Doc }) {
   const [tool, setTool] = useState<Tool>(doc.automaton.states.length ? "select" : "state");
@@ -49,36 +69,70 @@ export function DocView({ doc }: { doc: Doc }) {
   return (
     <div className="relative flex min-h-0 flex-1">
       {/* Toolbar */}
-      <div className="flex w-14 shrink-0 flex-col items-center gap-1 border-r border-border bg-panel py-3">
-        {TOOLS.map((t) => (
-          <IconButton key={t.id} label={t.label} shortcut={t.key} active={tool === t.id} onClick={() => setTool(t.id)}>
-            {t.icon}
-          </IconButton>
-        ))}
-        <div className="my-2 h-px w-7 bg-border" />
-        <IconButton label="Desfazer" shortcut={accelLabel(accel("Z"))} onClick={undo} disabled={!doc.past.length}>
-          <Undo2 size={17} />
-        </IconButton>
-        <IconButton label="Refazer" shortcut={accelLabel(accel("Z", true))} onClick={redo} disabled={!doc.future.length}>
-          <Redo2 size={17} />
-        </IconButton>
-        <div className="my-2 h-px w-7 bg-border" />
-        <IconButton
-          label="Organizar automaticamente"
-          onClick={() => {
-            apply((a) => layeredLayout(a));
-            requestFit();
-          }}
-          disabled={!doc.automaton.states.length}
-        >
-          <LayoutGrid size={17} />
-        </IconButton>
-        <IconButton label="Ajustar à tela" shortcut={accelLabel(accel("0"))} onClick={requestFit}>
-          <Focus size={17} />
-        </IconButton>
-        <IconButton label="Destacar não-determinismo" active={showNondet} onClick={() => patchUi({ showNondet: !showNondet })}>
-          <ScanSearch size={17} />
-        </IconButton>
+      <div className="relative z-30 flex w-[60px] shrink-0 flex-col items-center border-r border-border bg-panel py-3">
+        <RailGroup well label="Ferramentas">
+          {TOOLS.map((t) => (
+            <RailButton
+              key={t.id}
+              look="tool"
+              label={t.label}
+              keys={[t.key]}
+              badge={t.key}
+              description={t.tip}
+              active={tool === t.id}
+              onClick={() => setTool(t.id)}
+            >
+              {t.icon}
+            </RailButton>
+          ))}
+        </RailGroup>
+        <RailDivider />
+        <RailGroup label="Histórico">
+          <RailButton
+            label="Desfazer"
+            keys={accelKeys(accel("Z"))}
+            description={doc.past.length ? undefined : "Nada para desfazer ainda."}
+            onClick={undo}
+            disabled={!doc.past.length}
+          >
+            <Undo2 size={17} />
+          </RailButton>
+          <RailButton
+            label="Refazer"
+            keys={accelKeys(accel("Z", true))}
+            description={doc.future.length ? undefined : "Nada para refazer."}
+            onClick={redo}
+            disabled={!doc.future.length}
+          >
+            <Redo2 size={17} />
+          </RailButton>
+        </RailGroup>
+        <RailDivider />
+        <RailGroup label="Vista">
+          <RailButton
+            label="Organizar automaticamente"
+            description={doc.automaton.states.length ? "Põe os estados em colunas, pela distância ao estado inicial." : "Crie estados primeiro."}
+            onClick={() => {
+              apply((a) => layeredLayout(a));
+              requestFit();
+            }}
+            disabled={!doc.automaton.states.length}
+          >
+            <LayoutGrid size={17} />
+          </RailButton>
+          <RailButton label="Ajustar à tela" keys={accelKeys(accel("0"))} description="Enquadra o autômato inteiro." onClick={requestFit}>
+            <Expand size={17} />
+          </RailButton>
+          <RailButton
+            look="toggle"
+            label="Destacar não-determinismo"
+            description={showNondet ? "Ligado: os estados com mais de uma escolha estão marcados." : "Marca os estados em que o autômato tem mais de uma escolha."}
+            active={showNondet}
+            onClick={() => patchUi({ showNondet: !showNondet })}
+          >
+            <Split size={17} className="rotate-90" />
+          </RailButton>
+        </RailGroup>
       </div>
 
       {/* Canvas */}

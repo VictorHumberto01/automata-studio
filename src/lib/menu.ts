@@ -39,6 +39,14 @@ export function accelLabel(a: string): string {
   return isMac() ? `${shift ? "⇧" : ""}⌘${name}` : `Ctrl+${shift ? "Shift+" : ""}${name}`;
 }
 
+/** The keys of a shortcut, one by one: ["⇧", "⌘", "Z"] on a Mac, ["Ctrl", "Shift", "Z"] elsewhere */
+export function accelKeys(a: string): string[] {
+  const key = a.split("+").pop()!;
+  const shift = a.includes("Shift");
+  const name = key === "Escape" ? "Esc" : key;
+  return isMac() ? [...(shift ? ["⇧"] : []), "⌘", name] : ["Ctrl", ...(shift ? ["Shift"] : []), name];
+}
+
 /** On macOS the menus go to the system's menu bar, which also handles their shortcuts. */
 export const nativeMenus = () => electron()?.platform === "darwin" && !!electron()?.setMenus;
 
