@@ -1,6 +1,6 @@
 # Automata Studio
 
-Editor e simulador de autômatos para desktop (Tauri + Next.js), inspirado no JFLAP.
+Editor e simulador de autômatos (Tauri + Next.js), inspirado no JFLAP.
 
 ## Recursos
 
